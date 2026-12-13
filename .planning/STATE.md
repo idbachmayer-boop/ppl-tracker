@@ -6,15 +6,15 @@ current_phase: 11
 current_phase_name: lawn-journal-and-weather-loop
 status: executing
 stopped_at: Completed 11-04-PLAN.md
-last_updated: "2026-11-13T19:56:08.222Z"
+last_updated: "2026-12-13T03:30:52.407Z"
 last_activity: 2026-11-13
 last_activity_desc: Phase 11 execution started
 progress:
-  total_phases: 6
+  total_phases: 7
   completed_phases: 3
   total_plans: 19
   completed_plans: 18
-  percent: 50
+  percent: 43
 ---
 
 # Project State
@@ -181,6 +181,10 @@ No blockers. Open questions for discuss-phase, raised while drafting the v1.1 ro
 - Phase 12: Ian chooses whether `wipe()` goes through `keepLocalDraft()` or becomes the documented exception (SLP-03).
 
 The v1.0 concerns (Phase 1 merge risk, the SCHEMA 18 one-way ship, CSP silently killing sync) are resolved: the real-backup differential passed, SCHEMA 18 shipped, and the CSP-06 signed-in round trip passed on `f71c6e4`. Revert target if the CSP ever has to come out: `643c628` on `main`, never a hotfix forward.
+
+### Roadmap Evolution
+
+- Phase 11.1 inserted after Phase 11: Joint and tendon resilience day: a sixth specialized 4th-day option with swappable alternates per slot; spec = Final plan and For implementation sections of 47. Fitness/Joint and Tendon Resilience Day.md (URGENT)
 
 ## Deferred Items
 

@@ -221,6 +221,17 @@ Plans:
 
 **UI hint**: yes
 
+### Phase 11.1: Joint and Tendon Resilience Day (INSERTED)
+
+**Goal:** [Urgent work - to be planned]
+**Requirements**: TBD
+**Depends on:** Phase 11
+**Plans:** 0 plans
+
+Plans:
+
+- [ ] TBD (run /gsd-plan-phase 11.1 to break down)
+
 ### Phase 12: Sleep Card and Erase
 
 **Goal**: Logging last night's sleep takes one card on Today each morning, and erasing local data no longer silently throws away the workout Ian is in the middle of.
