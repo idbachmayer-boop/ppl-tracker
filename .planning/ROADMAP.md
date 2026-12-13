@@ -250,11 +250,17 @@ his joints felt, so the next session backs off instead of adding weight when som
   6. Three new stretches appear in Core & mobility, and no past day's stretch count or streak changes
      (JNT-06).
 
-**Plans:** 0 plans
+**Plans:** 7 plans
 
 Plans:
 
-- [ ] TBD (run /gsd-plan-phase 11.1 to break down)
+- [ ] 11.1-01-PLAN.md — The Joints day, its alternates, the off-by-default throw, and the bedtime stretches (JNT-01, JNT-02, JNT-06)
+- [ ] 11.1-02-PLAN.md — The Log card speaks cm, seconds and "each side"; cm and seconds never become a load (JNT-03)
+- [ ] 11.1-03-PLAN.md — History, Progress, the Train preview and the export in the same units; no PR or e1RM from a step height (JNT-03)
+- [ ] 11.1-04-PLAN.md — The after-session check (pain ×4, bowled) stored on the synced session (JNT-04)
+- [ ] 11.1-05-PLAN.md — The next-morning "back to normal?" Today card and its sync safety (JNT-04)
+- [ ] 11.1-06-PLAN.md — Never to failure, and the pain or not-back-to-normal pause on the next Joints day (JNT-05)
+- [ ] 11.1-07-PLAN.md — Ship: pre-flight, Ian's push, live check, vault changelog, phone UAT (JNT-01..06)
 
 ### Phase 12: Sleep Card and Erase
 
