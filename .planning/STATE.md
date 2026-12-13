@@ -5,8 +5,8 @@ milestone_name: Training accuracy, lawn & sleep
 current_phase: 11
 current_phase_name: lawn-journal-and-weather-loop
 status: executing
-stopped_at: Completed 11-04-PLAN.md
-last_updated: "2026-12-13T03:30:52.407Z"
+stopped_at: Phase 11.1 context gathered
+last_updated: "2026-12-13T15:23:05.003Z"
 last_activity: 2026-11-13
 last_activity_desc: Phase 11 execution started
 progress:
@@ -210,9 +210,9 @@ Items acknowledged and deferred at milestone close on 2026-10-09 (`audit-open` r
 
 ## Session Continuity
 
-Last session: 2026-11-13T19:56:08.201Z
-Stopped at: Completed 11-04-PLAN.md
-Resume file: None
+Last session: 2026-12-13T15:23:04.976Z
+Stopped at: Phase 11.1 context gathered
+Resume file: .planning/phases/11.1-joint-and-tendon-resilience-day/11.1-CONTEXT.md
 
 ## Operator Next Steps
 
