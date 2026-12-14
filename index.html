@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-70FDmmB7pjZH0SLKU0JG51GWi86LCQE/O5wtdS1xNtw=' https://www.gstatic.com/firebasejs/10.14.1/ https://apis.google.com/js/api.js https://apis.google.com/_/scs/abc-static/; connect-src https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://api.open-meteo.com https://geocoding-api.open-meteo.com; frame-src https://ppl-tracker-a1d87.firebaseapp.com/__/auth/; img-src 'self' data:; style-src 'self' 'unsafe-inline'; manifest-src blob:; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-TqmJPOM3exc2p2M2lLUzZnX4BPzC28czPrhyFHRh9bo=' https://www.gstatic.com/firebasejs/10.14.1/ https://apis.google.com/js/api.js https://apis.google.com/_/scs/abc-static/; connect-src https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://api.open-meteo.com https://geocoding-api.open-meteo.com; frame-src https://ppl-tracker-a1d87.firebaseapp.com/__/auth/; img-src 'self' data:; style-src 'self' 'unsafe-inline'; manifest-src blob:; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -426,8 +426,22 @@ const PROGRAM = {
     ex("Hamstrings","Hamstring curl",3,12,15,["Machine hamstring curl","Nordic hamstring curl"]),
     ex("Calves","Calf raise",3,15,30,["Calf raise machine","Plate/stair raise"]),
   ]},
+  /* The Joints day: two easy sets per station, never to failure. Each slot also carries a short
+     `cue` shown on its card. The medicine-ball throw is the LAST slot on purpose: it is `optional`,
+     off on every new draft (the draft-only `_off`), and finishWorkout drops it while it trails off,
+     so an off throw leaves no trace anywhere. These spellings are final: they become registry ids
+     and override keys. */
+  "SPECIALIZED — JOINTS": { group:"joints", slots:[
+    Object.assign(ex("Knee","Step-down",2,6,10,["Step-down","Partial-range leg extension","Spanish squat (shallow)"],''), { cue:'3 s down' }),
+    Object.assign(ex("Low back","Hip extension",2,8,15,["45° back extension","Reverse hyper","Bird dog"],'',{"Bird dog":[6,10]}), { cue:'stop at a straight line' }),
+    Object.assign(ex("Trunk","Anti-rotation",2,8,12,["Pallof press","Band Pallof press","Half-kneeling band hold"],''), { cue:'2 s hold' }),
+    Object.assign(ex("Hip","Abduction",2,12,15,["Cable hip abduction","Hip abduction machine","Side-lying or banded abduction"],''), { cue:'2 s out, 2 s back' }),
+    Object.assign(ex("Shoulder","External rotation",2,10,15,["Cable external rotation","Side-lying dumbbell rotation","Band external rotation","Wall slide"],''), { cue:'very light · neutral wrist' }),
+    Object.assign(ex("Trunk","Side plank",2,20,45,["Side plank","Knees-bent side plank","Dead bug"],'',{"Dead bug":[6,10]}), { cue:'knees bent if needed' }),
+    Object.assign(ex("Power","Rotational throw",2,3,5,["Medicine-ball rotational throw","Cable rotation (fast, light)","Band rotation (fast)"],''), { cue:'fast · lightest ball', optional:true, offLabel:'Medicine-ball throw', offTitle:"Add the throw to today's workout" }),
+  ]},
 };
-const SEQUENCE = ["PUSH 1","LEGS 1","PULL 1","PUSH 2","LEGS 2","PULL 2"];
+const SEQUENCE =["PUSH 1","LEGS 1","PULL 1","PUSH 2","LEGS 2","PULL 2"];
 /* Which weekdays the Today tab offers a workout (getDay(): Sun=0). Purely a display filter — the
    rotation still runs off your last logged session, so a rest day never consumes a slot, and the
    Train tab can start any workout on any day. */
@@ -442,6 +456,7 @@ const SPECIALIZED_OPTIONS = [
   {name:"SPECIALIZED — SHOULDERS",       label:"Shoulders"},
   {name:"SPECIALIZED — BICEPS",          label:"Biceps"},
   {name:"SPECIALIZED — LEGS",            label:"Legs"},
+  {name:"SPECIALIZED — JOINTS", label:"Joints"},
 ];
 const isSpecializedWorkout = name => typeof name==='string' && name.indexOf('SPECIALIZED')===0;
 const activeSequence = () => DB.routineMode==='4day' ? SEQUENCE_4DAY : SEQUENCE;
@@ -589,6 +604,15 @@ const EQUIP_DEFAULTS = {
   "weighted push-up":'bodyweight', "weighted decline push-up":'bodyweight', "dips":'bodyweight',
   "weighted sit-up":'bodyweight', "dead bug":'bodyweight', "plank":'bodyweight', "plate/stair raise":'bodyweight',
   "active hang":'bodyweight', "towel dead hang":'bodyweight',
+  /* The Joints day (Phase 11.1). Bands and floor moves read as bodyweight. */
+  "step-down":'bodyweight', "spanish squat (shallow)":'bodyweight', "45° back extension":'bodyweight',
+  "bird dog":'bodyweight', "band pallof press":'bodyweight', "half-kneeling band hold":'bodyweight',
+  "side-lying or banded abduction":'bodyweight', "band external rotation":'bodyweight', "wall slide":'bodyweight',
+  "side plank":'bodyweight', "knees-bent side plank":'bodyweight', "band rotation (fast)":'bodyweight',
+  "partial-range leg extension":'machine', "reverse hyper":'machine', "hip abduction machine":'machine',
+  "pallof press":'cable', "cable hip abduction":'cable', "cable external rotation":'cable',
+  "cable rotation (fast, light)":'cable',
+  "side-lying dumbbell rotation":'dumbbell', "medicine-ball rotational throw":'dumbbell',
 };
 /* The type a name defaults to. An own key of EQUIP_DEFAULTS wins first; then the name rules below, in
    this fixed order, first match wins (dumbbell before cable before machine before EZ, so a cable or
@@ -960,8 +984,8 @@ const fmtDate = iso => { const [y,m,d]=iso.split('-'); return new Date(y,m-1,d).
 /* Whole days from today to an ISO date (midnight-to-midnight). Negative once past → null. */
 const WEDDING_DATE = '2026-08-21';
 function daysUntil(iso){ const [y,m,d]=iso.split('-').map(Number); const target=new Date(y,m-1,d); target.setHours(0,0,0,0); const now=new Date(); now.setHours(0,0,0,0); const diff=Math.round((target-now)/86400000); return diff<0 ? null : diff; }
-const accClass = g => g==='push'?'acc-push':g==='legs'?'acc-legs':'acc-pull';
-const barClass = g => g==='push'?'acc-bar-push':g==='legs'?'acc-bar-legs':'acc-bar-pull';
+const accClass = g => g==='push'?'acc-push':g==='legs'?'acc-legs':g==='joints'?'acc-cardio':'acc-pull';
+const barClass = g => g==='push'?'acc-bar-push':g==='legs'?'acc-bar-legs':g==='joints'?'acc-bar-cardio':'acc-bar-pull';
 const rangeText = s => s.lo===s.hi ? `${s.lo}${s.note==='each leg'?'/leg':''}` : `${s.lo}–${s.hi}`;
 /* Per-exercise rep-range override (e.g. Deficit sumo squat → 12–15). Falls back to the slot's range. */
 function effRange(slot, name){ const o = slot.overrides && slot.overrides[name]; return o ? {lo:o[0],hi:o[1],note:slot.note} : {lo:slot.lo,hi:slot.hi,note:slot.note}; }
@@ -1451,6 +1475,17 @@ function deloadExercise(i){
   saveLocal(); render();
 }
 function undeloadExercise(i){ DB.draft.entries[i].deload=false; saveLocal(); render(); }
+/* Add it on an optional slot that is off (the Joints throw): the slot becomes a full card for this draft
+   only. A draft edit, so saveLocal, never save. */
+function addOptionalSlot(i){
+  const d = DB.draft;
+  if(!d || !Number.isInteger(i) || !Array.isArray(d.entries) || !PROGRAM[d.workout]) return;
+  const e = d.entries[i], sl = PROGRAM[d.workout].slots[i];
+  if(!e || typeof e !== 'object' || !sl || sl.optional !== true) return;
+  delete e._off;
+  if(!Array.isArray(e.sets) || e.sets.length === 0) e.sets = Array.from({length:sl.sets},()=>({w:'',r:'',skipped:false,reason:''}));
+  saveLocal(); render();
+}
 /* Strength is tracked PER EXERCISE (not pooled by muscle) so the trend reflects one
    movement — "DB bench" rising — instead of jumping between bench/incline/fly. */
 /* All logged exercises in a session = main entries + abs/forearms accessories. */
@@ -2088,6 +2123,8 @@ function startWorkout(name){
           if(aw) w = (aw.allTop && aw.hasLoad && aw.newW != null) ? String(aw.newW) : (real[k]? real[k].w : (real.length? real[real.length-1].w : ''));
           return { w, r:'', skipped:false, reason:'' };
         });
+        /* An optional slot (the Joints throw) starts off on every new draft, whatever last week did. */
+        if(s.optional === true) e._off = true;
         return e;
       }),
       stairs: { level:'', seconds:'', skipped:false, reason:'' },
@@ -2121,8 +2158,11 @@ function startBackdate(name){
 function viewActive(){
   const name = DB.draft.workout, g = PROGRAM[name].group;
   const slots = PROGRAM[name].slots;
-  const cards = slots.map((s,i)=>{
+  const cardList = slots.map((s,i)=>{
     const entry = DB.draft.entries[i];
+    /* An optional slot that is off (the Joints throw, `_off` on its draft entry) is one quiet line with
+       Add it (UI-SPEC S5). Only Ian's own tap in this draft turns it on; nothing remembers last week. */
+    if(entry && s.optional === true && entry._off === true) return `<div class="ex-card"><div class="ex-accent ${barClass(g)}"></div><div class="ex-body"><div class="skip-note" style="margin:0"><span>${ph('pause','lead')}<strong>${esc(s.offLabel || entry.name)}</strong> · off by default</span><button data-action="addOptionalSlot" data-i="${esc(i)}" title="${esc(s.offTitle || '')}">Add it</button></div></div></div>`;
     /* A skipped exercise is one quiet line with Undo (D-11). It is checked before the collapsed branch
        and ignores collapsedEx without clearing it, so Undo brings the card back as it was. */
     if(entry && entry.skipped === true) return `<div class="ex-card"><div class="ex-accent ${barClass(g)}"></div><div class="ex-body"><div class="skip-note" style="margin:0"><span>${ph('skip-forward','lead')}<strong>${esc(entry.name)}</strong> · ${skipTailHTML(entry)}</span><button data-action="unskipExercise" data-i="${esc(i)}">Undo</button></div></div></div>`;
@@ -2225,7 +2265,9 @@ function viewActive(){
         <input type="text" placeholder="Note — pain, tempo, how it felt…" value="${esc(entry.note||'')}" data-action="setNote" data-i="${esc(i)}" style="margin-top:10px;font-size:13px;padding:7px 9px">
       </div>
     </div>`;
-  }).join('');
+  });
+  /* Optional slots draw first, the rest in slot order. Each card keeps its data index in data-i. */
+  const cards = cardList.filter((_,i)=> slots[i].optional === true).join('') + cardList.filter((_,i)=> slots[i].optional !== true).join('');
 
   // ── Stair Stepper finisher ──
   const st = DB.draft.stairs, ls = lastRealStairs();
@@ -2561,6 +2603,10 @@ function finishWorkout(){
     if(blank>0) out.blankSets = blank; else delete out.blankSets;
     return out;
   });
+  /* An optional slot still off (the Joints throw, `_off` on the draft entry) is not saved at all: it trails
+     the slots, so popping it moves no other entry, and popping before the identity stamp below keeps it
+     out of the exercise registry too. A kept entry has already lost `_off` through stripDraftOnly. */
+  while(entries.length && d.entries[entries.length-1] && d.entries[entries.length-1]._off === true) entries.pop();
   /* Stamp identity at save time so a session is self-describing the moment it's written, rather than
      leaning on name resolution forever. */
   entries.forEach(e=>{ if(e.name && !e.exId) e.exId = exEnsure(e.name); });
@@ -5848,6 +5894,7 @@ const ACTIONS = {
      clock). The exercise select acts on change alone, so "+ Custom…" prompts once. */
   toggleExCollapse: { click: el => toggleExCollapse(+el.dataset.i) },
   undeloadExercise: { click: el => undeloadExercise(+el.dataset.i) },
+  addOptionalSlot: { click: el => addOptionalSlot(+el.dataset.i) },
   deloadExercise:   { click: el => deloadExercise(+el.dataset.i) },
   addSet:           { click: el => addSet(+el.dataset.i) },
   toggleWarm:       { click: el => toggleWarm(+el.dataset.i) },

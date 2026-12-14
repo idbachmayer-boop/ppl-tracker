@@ -52,7 +52,7 @@
   "merge:inner keys are never unioned (lawnLog)": "8b38f66c",
   "merge:inner keys are never unioned (mobilityLog)": "b8cabd40",
   "merge:journal lines union, newer first": "b2fac736",
-  "merge:migration 15 replay": "747910a1",
+  "merge:migration 15 replay": "01125cc2",
   "merge:pre-id sessions keep their identities: identical rows collapse": "6bb71519",
   "merge:pre-id sessions keep their identities: skipped differs": "be66312f",
   "merge:schema never goes backwards": "a2868355",

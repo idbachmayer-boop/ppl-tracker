@@ -3892,6 +3892,10 @@ const DRAFT_ONLY_MUTATORS = [
   ['skipExercise',     null, () => [0],                 db => db.draft.entries[0].skipped === true && db.draft.entries[0].sets[0].skipped === true],
   ['unskipExercise',   (db, a) => { a.DB = db; a.__sandbox.skipExercise(0); },
                              () => [0],               db => db.draft.entries[0].skipped === undefined && db.draft.entries[0].sets[0].skipped === false],
+  /* Phase 11.1 (JNT-01): Add it on the Joints day's optional throw. The name is spelled out: the JNT
+     section's JN const is declared far below this table. */
+  ['addOptionalSlot',  (db, a) => { db.draft = fullDraft(a, 'SPECIALIZED — JOINTS'); db.draft.entries[6]._off = true; },
+                             () => [6],               db => !('_off' in db.draft.entries[6])],
 ];
 {
   const a = loadApp(APP_PATH);
@@ -3919,7 +3923,7 @@ const DRAFT_ONLY_MUTATORS = [
     if(why.length) failing.push({ name, reason: why.join(', ') });
   });
   ok('DRAFT-05: every draft-only edit is stored on this device with no updatedAt bump and no push',
-     failing.length === 0 && DRAFT_ONLY_MUTATORS.length === 27, failing);
+     failing.length === 0 && DRAFT_ONLY_MUTATORS.length === 28, failing);
 
   /* Every function the script declares, whose comment-stripped source reads DB.draft and calls bare
      save() (saveLocal() does not match). A new one fails here by name. */
@@ -6705,7 +6709,7 @@ function f2SeedSpecialized(a){
   ok('DELEG-02: Start and Skip on Today pass the workout name through data-name',
      !threw && r.next === 'LEGS 2' && JSON.stringify(r.fixed.st) === '["button:LEGS 2"]' && JSON.stringify(r.fixed.sk) === '["button:LEGS 2"]'
        && JSON.stringify(starts) === '[["LEGS 2"]]' && JSON.stringify(skips) === '[["LEGS 2"]]' && inProgram('LEGS 2')
-       && r.sNext === 'SPECIALIZED' && optNames.length === 5 && new Set(optNames).size === 5
+       && r.sNext === 'SPECIALIZED' && optNames.length === 6 && new Set(optNames).size === 6 && optNames.includes('SPECIALIZED — JOINTS')
        && optNames.every(n => n.indexOf('SPECIALIZED — ') === 0 && inProgram(n)) && r.opts.every(x => x.startsWith('button:'))
        && optNames.includes('SPECIALIZED — CHEST & TRICEPS')
        && JSON.stringify(sStarts) === JSON.stringify(optNames.map(n => [n])) && JSON.stringify(sSkips) === '[["SPECIALIZED"]]',
@@ -7250,7 +7254,7 @@ function f2Log(seed){
        && [r.st, r.sk, r.sst, r.ssk].every(l => (l || []).length && l.every(x => x.startsWith('button:')))
        && JSON.stringify(starts) === JSON.stringify(FIXED.map(n => [n])) && JSON.stringify(skips) === JSON.stringify(FIXED.map(n => [n]))
        && starts[0][0] === 'PUSH 1' && skips[0][0] === 'PUSH 1'
-       && sNames.length === 5 && new Set(sNames).size === 5 && sNames.every(n => r.PROGRAM.includes(n))
+       && sNames.length === 6 && new Set(sNames).size === 6 && sNames.includes('SPECIALIZED — JOINTS') && sNames.every(n => r.PROGRAM.includes(n))
        && sNames.includes('SPECIALIZED — CHEST & TRICEPS')
        && JSON.stringify(sStarts) === JSON.stringify(sNames.map(n => [n]))
        && names(r.ssk).every(n => n === 'SPECIALIZED') && JSON.stringify(sSkips) === JSON.stringify(names(r.ssk).map(n => [n])),
@@ -12602,6 +12606,150 @@ function lwFlagReads(a){
   const startSnapshot = JSON.parse(REGISTRY_AT_START);
   const diffNames = Object.keys(startSnapshot).filter(name => JSON.stringify(startSnapshot[name]) !== JSON.stringify(endSnapshot[name]));
   ok('registry: never mutated by boot, merge or render (REG-01)', diffNames.length === 0, diffNames);
+}
+
+console.log('\n── JNT: joint and tendon resilience day (JNT-01..06) ──');
+/* Phase 11.1. Every Joints draft here is built through the app's own startWorkout (draftFor gives one
+   blank set per slot and never sets `_off`). Cards are found by their pickEx data-i, never by position:
+   the optional throw draws first. populatedDB never gains a Joints session; each check seeds its own. */
+const JN = 'SPECIALIZED — JOINTS';
+function jnCard(html, i){
+  return String(html || '').split('<div class="ex-card">').find(c => c.includes(`data-action="pickEx" data-i="${i}"`)) || '';
+}
+function jnQuiet(html){
+  return String(html || '').split('<div class="ex-card">').find(c => c.includes('data-action="addOptionalSlot"')) || '';
+}
+function jnApp(seed){
+  const a = loadApp(APP_PATH);
+  a.DB = populatedDB(a);
+  a.DB.routineMode = '4day';
+  if(seed) seed(a);
+  return a;
+}
+function jnStart(a){
+  a.DB.draft = null;
+  a.__sandbox.startWorkout(JN);
+  return a.DB.draft;
+}
+/* One app instance whose inline script has its first `find` replaced by `replace`. `changed` says the
+   text was there to replace, so a renamed substring fails the check instead of passing it. */
+function jnMutant(find, replace){
+  let changed = false;
+  const a = loadApp(APP_PATH, null, { transform: code => {
+    const i = code.indexOf(find);
+    if(i < 0) return code;
+    changed = true;
+    return code.slice(0, i) + replace + code.slice(i + find.length);
+  } });
+  return { a, changed };
+}
+/* A finished Joints session as a stored row: an id, a dayOff date, an endedAt and empty extras. */
+function jnSession(id, n, entries){
+  return { id, workout: JN, date: dayOff(n), endedAt: 100 + id.length, extras: {}, entries };
+}
+const jnLiveAliases = a => (a.DB.exercises || []).filter(r => r && !r.deletedAt).flatMap(r => r.aliases || []);
+
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = f2Today(f2SeedSpecialized);
+    const st = controlsIn(f2AppHtml(a)).filter(c => c.data.action === 'startWorkout');
+    r.names = st.map(c => c.data.name);
+    const last = st[st.length - 1];
+    if(last) fireAction(a, 'click', fakeEl(last.data));
+    const d = a.DB.draft;
+    r.workout = d && d.workout;
+    r.entries = d ? d.entries.length : 0;
+    r.offAt = d ? d.entries.map((e, i) => e._off === true ? i : -1).filter(i => i >= 0) : [];
+    const html = a.viewActive();
+    const adds = controlsIn(html).filter(c => c.data.action === 'addOptionalSlot');
+    r.adds = adds.map(c => c.data.i);
+    r.quietFirst = html.indexOf('data-action="addOptionalSlot"') >= 0 && html.indexOf('data-action="addOptionalSlot"') < html.indexOf('data-action="pickEx"');
+    const q = jnQuiet(html);
+    r.quiet = q.includes('Medicine-ball throw') && q.includes('off by default');
+    d.entries[2].sets[0].r = '10';
+    a.__sandbox.finishWorkout();
+    const idx = a.DB.sessions.findIndex(s => s && s.workout === JN && !s.deletedAt);
+    const s = a.DB.sessions[idx];
+    r.saved = s ? s.entries.length : -1;
+    r.throwSaved = s ? s.entries.some(e => e.name === 'Medicine-ball rotational throw') : null;
+    r.offKey = s ? s.entries.some(e => '_off' in e) : null;
+    r.registry = jnLiveAliases(a).includes('medicine-ball rotational throw');
+    a.__sandbox.toggleHist(idx);
+    const hist = a.viewHistory();
+    r.pill = hist.includes(`<span class="pill acc-cardio">${JN}</span>`);
+    r.histThrow = hist.includes('Medicine-ball');
+  } catch(e){ threw = e.message; }
+  ok('JNT-01 tracer: Joints is the sixth option on Today, starts with the throw off, and saves a six-entry session History shows in orchid',
+     !threw && (r.names || []).length === 6 && new Set(r.names).size === 6 && r.names[5] === JN
+       && r.names.every(n => n.indexOf('SPECIALIZED — ') === 0)
+       && r.workout === JN && r.entries === 7 && JSON.stringify(r.offAt) === '[6]'
+       && JSON.stringify(r.adds) === '["6"]' && r.quietFirst && r.quiet
+       && r.saved === 6 && r.pill,
+     { threw, r });
+  ok('JNT-01: a throw left off leaves no saved entry, no _off key, no registry row and no History line',
+     !threw && r.saved === 6 && r.throwSaved === false && r.offKey === false && r.registry === false && r.histThrow === false,
+     { threw, r });
+}
+{
+  let r = null, threw = null;
+  try {
+    const a = jnApp();
+    r = { joints: [a.accClass('joints'), a.barClass('joints')],
+          others: ['push', 'legs', 'pull', 'weird'].map(g => a.accClass(g)) };
+  } catch(e){ threw = e.message; }
+  ok('JNT-01: the Joints group is orchid (acc-cardio, acc-bar-cardio) and every other group keeps its colour',
+     !threw && r && JSON.stringify(r.joints) === '["acc-cardio","acc-bar-cardio"]'
+       && JSON.stringify(r.others) === '["acc-push","acc-legs","acc-pull","acc-pull"]',
+     { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const run = pull => {
+      const a = jnApp(b => {
+        b.DB.sessions.push({ id: 'jr1', workout: pull, date: dayOff(-2), endedAt: 20, extras: {},
+          entries: [{ name: 'Barbell row', sets: [{ w: '135', r: '8', skipped: false }] }] });
+        b.DB.sessions.push(jnSession('jr2', -1, [{ name: 'Pallof press', sets: [{ w: '20', r: '10', skipped: false }] }]));
+      });
+      return a.__sandbox.nextWorkout();
+    };
+    r.after1 = run('PULL 1');
+    r.after2 = run('PULL 2');
+  } catch(e){ threw = e.message; }
+  ok('JNT-01 rotation: PUSH 2 follows a Joints day after PULL 1, and PUSH 1 one after PULL 2',
+     !threw && r.after1 === 'PUSH 2' && r.after2 === 'PUSH 1', { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    jnStart(a);
+    const html0 = a.viewActive();
+    const add = controlsIn(html0).find(c => c.data.action === 'addOptionalSlot');
+    if(add) fireAction(a, 'click', fakeEl(add.data));
+    r.off = '_off' in a.DB.draft.entries[6];
+    const html = a.viewActive();
+    r.card = jnCard(html, 6).length > 0;
+    r.adds = controlsIn(html).filter(c => c.data.action === 'addOptionalSlot').length;
+    a.DB.draft.entries[6].sets[0].r = '4';
+    a.__sandbox.finishWorkout();
+    const s = a.DB.sessions.find(x => x && x.workout === JN && !x.deletedAt);
+    r.saved = s ? s.entries.length : -1;
+    r.name6 = s && s.entries[6] ? s.entries[6].name : null;
+    r.offKey = s ? s.entries.some(e => '_off' in e) : null;
+    /* The prohibition: nothing remembers that last week's throw was on. */
+    const d2 = jnStart(a);
+    r.nextOff = d2 && d2.entries[6] ? d2.entries[6]._off : null;
+  } catch(e){ threw = e.message; }
+  ok('JNT-01 Add it: the throw becomes a full card, and finishing with a set on it stores seven entries',
+     !threw && r.off === false && r.card && r.adds === 0 && r.saved === 7 && r.name6 === 'Medicine-ball rotational throw' && r.offKey === false,
+     { threw, r });
+  ok('JNT-01 (never remembered): a new Joints draft after a seven-entry session starts with the throw off again',
+     !threw && r.nextOff === true, { threw, r });
 }
 
 /* Every async block must settle before the summary prints or the process exits; asyncBlock()

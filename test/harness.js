@@ -186,6 +186,8 @@ function loadApp(htmlPath, seed, opts){
     'waterVerdict','nextWaterDay','COOL_DAY_F','WET_CHANCE_PCT',
     /* Rain, mowing and watering where Ian looks back at his days (Phase 11, LAWN-03 and LAWN-05). */
     'rainByDate','RAIN_MARK_IN','RAIN_GLYPH','renderWeekReview',
+    /* The Joints day (Phase 11.1, JNT-01). */
+    'SPECIALIZED_OPTIONS','accClass','barClass',
   ];
   const api = vm.runInContext(`({
     ${names.map(n=>`${n}: (typeof ${n}!=='undefined' ? ${n} : undefined)`).join(',\n    ')},
