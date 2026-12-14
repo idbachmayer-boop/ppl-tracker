@@ -3896,6 +3896,13 @@ const DRAFT_ONLY_MUTATORS = [
      section's JN const is declared far below this table. */
   ['addOptionalSlot',  (db, a) => { db.draft = fullDraft(a, 'SPECIALIZED — JOINTS'); db.draft.entries[6]._off = true; },
                              () => [6],               db => !('_off' in db.draft.entries[6])],
+  /* Phase 11.1 (JNT-04): the after-session check's three draft actions on the Joints day. */
+  ['setJointPain',     (db, a) => { db.draft = fullDraft(a, 'SPECIALIZED — JOINTS'); },
+                             () => ['knee','4'],      db => !!db.draft.jointCheck && db.draft.jointCheck.knee === 4],
+  ['fillJointZeros',   (db, a) => { db.draft = fullDraft(a, 'SPECIALIZED — JOINTS'); db.draft.jointCheck = { knee:3 }; },
+                             () => [],                db => !!db.draft.jointCheck && ['knee','elbow','wrist','back'].every(k => Number.isInteger(db.draft.jointCheck[k])) && db.draft.jointCheck.knee === 3],
+  ['setJointBowled',   (db, a) => { db.draft = fullDraft(a, 'SPECIALIZED — JOINTS'); },
+                             () => ['1'],             db => !!db.draft.jointCheck && db.draft.jointCheck.bowled === true],
 ];
 {
   const a = loadApp(APP_PATH);
@@ -3923,7 +3930,7 @@ const DRAFT_ONLY_MUTATORS = [
     if(why.length) failing.push({ name, reason: why.join(', ') });
   });
   ok('DRAFT-05: every draft-only edit is stored on this device with no updatedAt bump and no push',
-     failing.length === 0 && DRAFT_ONLY_MUTATORS.length === 28, failing);
+     failing.length === 0 && DRAFT_ONLY_MUTATORS.length === 31, failing);
 
   /* Every function the script declares, whose comment-stripped source reads DB.draft and calls bare
      save() (saveLocal() does not match). A new one fails here by name. */
@@ -5436,11 +5443,13 @@ function f2Corpus(){
   }
   /* 11.1-01: the Joints day's Log screen, with the optional throw off (its quiet line and Add it) and
      added (its full card). Built through the real startWorkout. The name is spelled out: the JNT
-     section's JN const is declared far below. */
+     section's JN const is declared far below. 11.1-04 adds the after-session check filled in (knee 4,
+     bowled No), so the F2 escape, decode and button checks cover every S6 control. */
   {
     const appHtml = a => a.__sandbox.document.getElementById('app').innerHTML || '';
     [['Train → Log: Joints draft, throw off', () => {}],
-     ['Train → Log: Joints draft, throw added', a => { a.__sandbox.addOptionalSlot(6); }]].forEach(([label, after]) => {
+     ['Train → Log: Joints draft, throw added', a => { a.__sandbox.addOptionalSlot(6); }],
+     ['Train → Log: Joints draft, after-session check filled', a => { a.__sandbox.setJointPain('knee', '4'); a.__sandbox.setJointBowled('0'); }]].forEach(([label, after]) => {
       const a = loadApp(APP_PATH);
       try {
         a.DB = populatedDB(a); a.DB.routineMode = '4day';
@@ -13856,6 +13865,162 @@ function jn4Finish(a){
   ok("JNT-04 line: History's Joint check line sits between the Stair Stepper and Mobility lines, bolds 3 or more and 'not back to normal', and a lone bowled 'No' draws no line",
      !threw && r.full === want && r.order === true
      && r.morn === `<strong>${JN4_BONE} Joint check</strong> — knee 1 · next morning: back to normal` && r.bowledNo === false, { threw, r, want });
+}
+
+/* The S6 card's draft actions, called directly on a fresh Joints draft. `jc` is the draft's check after
+   the calls; `stored` is the stored draft's copy (a draft action saves locally every time). */
+function jn4After(calls, seed){
+  const a = jnApp();
+  jnStart(a);
+  if(seed) a.DB.draft.jointCheck = JSON.parse(JSON.stringify(seed));
+  a.__sandbox.saveLocal();
+  calls.forEach(([fn, ...args]) => a.__sandbox[fn].apply(null, args));
+  const stored = a.__stored();
+  return { a, jc: a.DB.draft.jointCheck, stored: stored && stored.draft ? stored.draft.jointCheck : undefined };
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    ['12', '-2', '3.5', 'x', ''].forEach(v => { r[v === '' ? 'empty' : v] = canon(jn4After([['setJointPain', 'knee', v]], { knee: 7 }).jc); });
+    const toes = jn4After([['setJointPain', 'toes', '5']], { knee: 2 });
+    r.toes = canon(toes.stored);
+    const proto = jn4After([['setJointPain', '__proto__', '5']], { knee: 2 });
+    r.proto = canon(proto.stored);
+    r.protoOwn = Object.keys(proto.a.DB.draft.jointCheck);
+  } catch(e){ threw = e.message; }
+  ok("JNT-04 clamps: '12' stores 10, '-2' stores 0, '3.5' stores 4, 'x' and an empty box clear the area, and 'toes' or '__proto__' change nothing",
+     !threw && r['12'] === canon({ knee: 10 }) && r['-2'] === canon({ knee: 0 }) && r['3.5'] === canon({ knee: 4 })
+     && r.x === canon({}) && r.empty === canon({}) && r.toes === canon({ knee: 2 }) && r.proto === canon({ knee: 2 })
+     && JSON.stringify(r.protoOwn) === JSON.stringify(['knee']), { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    r.fill = canon(jn4After([['fillJointZeros']], { knee: 3, bowled: true }).jc);
+    r.fillStored = canon(jn4After([['fillJointZeros']], { knee: 3, bowled: true }).stored);
+    const fireable = jn4After([], { knee: 3 });
+    const btn = controlsIn(jn4Card(fireable.a.viewActive())).find(c => c.data.action === 'fillJointZeros');
+    r.button = !!btn && btn.tag === 'button';
+    if(btn) fireAction(fireable.a, 'click', fakeEl(btn.data));
+    r.fired = canon(fireable.a.DB.draft.jointCheck);
+  } catch(e){ threw = e.message; }
+  const want = canon({ knee: 3, elbow: 0, wrist: 0, back: 0, bowled: true });
+  ok('JNT-04 fill: Fill blanks with 0 fills only the empty areas and leaves bowled alone, from the call and from a tap',
+     !threw && r.fill === want && r.fillStored === want && r.button === true && r.fired === canon({ knee: 3, elbow: 0, wrist: 0, back: 0 }), { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    r.yes = canon(jn4After([['setJointBowled', '1']]).jc);
+    r.again = canon(jn4After([['setJointBowled', '1'], ['setJointBowled', '1']]).jc);
+    const no = jn4After([['setJointBowled', '0']]);
+    r.no = canon(no.jc);
+    r.noStored = canon(no.stored);
+    r.junk = canon(jn4After([['setJointBowled', '0'], ['setJointBowled', 'x']]).jc);
+  } catch(e){ threw = e.message; }
+  ok("JNT-04 bowled: Yes stores true, Yes again clears it, No stores an explicit false, and 'x' changes nothing",
+     !threw && r.yes === canon({ bowled: true }) && r.again === canon({}) && r.no === canon({ bowled: false })
+     && r.noStored === canon({ bowled: false }) && r.junk === canon({ bowled: false }), { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const no = jn4After([['setJointBowled', '0']]);
+    const tags = jn4Card(no.a.viewActive()).match(/<button[^>]*data-action="setJointBowled"[^>]*>[^<]*<\/button>/g) || [];
+    r.tags = tags;
+    const noTag = tags.find(t => />No</.test(t)) || '', yesTag = tags.find(t => />Yes</.test(t)) || '';
+    r.order = tags.length === 2 && />No</.test(tags[0]) && />Yes</.test(tags[1]);
+    r.noActive = /class="active"/.test(noTag) && /aria-pressed="true"/.test(noTag) && /data-v="0"/.test(noTag);
+    r.yesIdle = !/class="active"/.test(yesTag) && /aria-pressed="false"/.test(yesTag) && /data-v="1"/.test(yesTag);
+    const tap = jn4After([]);
+    const yesBtn = controlsIn(jn4Card(tap.a.viewActive())).find(c => c.data.action === 'setJointBowled' && c.data.v === '1');
+    if(yesBtn) fireAction(tap.a, 'click', fakeEl(yesBtn.data));
+    r.tapped = canon(tap.a.DB.draft.jointCheck);
+  } catch(e){ threw = e.message; }
+  ok('JNT-04 bowled segments: No and Yes render in that order, the stored answer is the active, pressed one, and a tap on Yes stores true',
+     !threw && r.order === true && r.noActive === true && r.yesIdle === true && r.tapped === canon({ bowled: true }), { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const card = v => jn4Card(jn4After([['setJointPain', 'knee', v]]).a.viewActive());
+    const c4 = card('4'), c6 = card('6'), c2 = card('2');
+    r.four = c4.includes('Pain 3–4: next Joints day repeats the same dose, with no ⬆ Add weight.') && !c4.includes('Pain 5 or more');
+    r.six = c6.includes('Pain 5 or more: next Joints day, lower the load, range, step or sets for whatever hurts. Sharp or catching pain, new weakness or numbness: stop that exercise and get seen.') && !c6.includes('Pain 3–4');
+    r.two = !c2.includes('Pain 3–4') && !c2.includes('Pain 5 or more') && !c2.includes('class="coach"');
+    r.warm = /<div class="coach" style="background:var\(--warm-bg\);border:1px solid var\(--warm-bd\)">/.test(c4);
+  } catch(e){ threw = e.message; }
+  ok('JNT-04 hints: a highest pain of 3–4 shows the repeat-the-dose hint, 5 or more the step-back hint, and 0–2 no hint at all',
+     !threw && r.four === true && r.six === true && r.two === true && r.warm === true, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const t = jn4After([['setJointPain', 'knee', '0'], ['setJointBowled', '0']]);
+    const s = jn4Finish(t.a);
+    r.saved = s && s.jointCheck;
+  } catch(e){ threw = e.message; }
+  ok('JNT-04 explicit false: knee 0 and bowled No are stored on the session as {knee:0, bowled:false}, never dropped as empty',
+     !threw && canon(r.saved) === canon({ knee: 0, bowled: false }), { threw, r });
+}
+/* Edit a stored Joints session, optionally answer next morning on the STORED row while the edit is open
+   (as Today would), then re-save. Returns the draft's check, the knee input's value and the saved check. */
+function jn4EditResave(a, jc, morningAfterOpen){
+  const s = jn4Stored(a, 'jE1', jc, -2);
+  a.DB.draft = null;
+  a.__sandbox.editSession(a.DB.sessions.indexOf(s));
+  const out = { draft: a.DB.draft ? JSON.parse(JSON.stringify(a.DB.draft.jointCheck || null)) : 'no draft' };
+  if(!a.DB.draft) return out;
+  const knee = jn4Inputs(jn4Card(a.viewActive())).find(x => x.area === 'knee');
+  out.kneeValue = knee ? knee.value : null;
+  if(morningAfterOpen !== undefined){
+    const row = a.DB.sessions.find(z => z.id === 'jE1');
+    row.jointCheck.morning = morningAfterOpen;
+  }
+  a.__sandbox.finishWorkout();
+  const saved = a.DB.sessions.filter(z => z.id === 'jE1');
+  out.rows = saved.length;
+  out.saved = saved[0] && saved[0].jointCheck;
+  return out;
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    Object.assign(r, jn4EditResave(jnApp(), { knee: 4, bowled: true, morning: false }));
+  } catch(e){ threw = e.message; }
+  ok('JNT-04 edit: editing a finished Joints session prefills knee 4 and bowled (never the morning answer), and the re-save keeps all three',
+     !threw && canon(r.draft) === canon({ knee: 4, bowled: true }) && r.kneeValue === '4'
+     && r.rows === 1 && canon(r.saved) === canon({ knee: 4, bowled: true, morning: false }), { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    Object.assign(r, jn4EditResave(jnApp(), { knee: 2 }, true));
+  } catch(e){ threw = e.message; }
+  ok('JNT-04 edit ordering: a next-morning answer given while an edit is open survives the re-save (Pitfall 7)',
+     !threw && r.rows === 1 && canon(r.saved) === canon({ knee: 2, morning: true }), { threw, r });
+}
+const JN4_STORED_ROW = '(DB.sessions||[]).find(z=> z && z.id === d.editRef)';
+{
+  const r = {};
+  let threw = null;
+  try {
+    const m = jnMutant(JN4_STORED_ROW, 'null');
+    r.changed = m.changed;
+    m.a.DB = populatedDB(m.a);
+    m.a.DB.routineMode = '4day';
+    Object.assign(r, jn4EditResave(m.a, { knee: 2 }, true));
+  } catch(e){ threw = e.message; }
+  ok("JNT-04 mutant: without finishWorkout's stored-row lookup, the Pitfall-7 re-save loses the next-morning answer",
+     !threw && r.changed === true && canon(r.saved) === canon({ knee: 2 }), { threw, r });
 }
 
 /* Every async block must settle before the summary prints or the process exits; asyncBlock()

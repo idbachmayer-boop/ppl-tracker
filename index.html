@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-/qmsoYym3KCI/Un+rc60ayQlsis6EdKV5Go7iXipafw=' https://www.gstatic.com/firebasejs/10.14.1/ https://apis.google.com/js/api.js https://apis.google.com/_/scs/abc-static/; connect-src https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://api.open-meteo.com https://geocoding-api.open-meteo.com; frame-src https://ppl-tracker-a1d87.firebaseapp.com/__/auth/; img-src 'self' data:; style-src 'self' 'unsafe-inline'; manifest-src blob:; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-7Vg2KCC7eEmrBYtzPKecBSai4w+l8fCUhl/WVbs6Oks=' https://www.gstatic.com/firebasejs/10.14.1/ https://apis.google.com/js/api.js https://apis.google.com/_/scs/abc-static/; connect-src https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://api.open-meteo.com https://geocoding-api.open-meteo.com; frame-src https://ppl-tracker-a1d87.firebaseapp.com/__/auth/; img-src 'self' data:; style-src 'self' 'unsafe-inline'; manifest-src blob:; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -2467,6 +2467,26 @@ function setJointPain(area, v){
   else delete d.jointCheck[area];
   saveLocal(); render();
 }
+/* Fill blanks with 0: every area without a valid answer becomes 0; typed areas and bowled are left alone. */
+function fillJointZeros(){
+  const d = DB.draft;
+  if(!d) return;
+  if(!d.jointCheck || typeof d.jointCheck !== 'object' || Array.isArray(d.jointCheck)) d.jointCheck = {};
+  const jc = cleanJointCheck(d.jointCheck, false);
+  JOINT_AREAS.forEach(a=>{ if(!(a in jc)) d.jointCheck[a] = 0; });
+  saveLocal(); render();
+}
+/* Bowled in the last 48 hours: '0' stores an explicit false (absence never means "off"), '1' true, and
+   tapping the active answer again clears it back to unanswered. Any other value changes nothing. */
+function setJointBowled(v){
+  const d = DB.draft;
+  if(!d || (v !== '0' && v !== '1')) return;
+  if(!d.jointCheck || typeof d.jointCheck !== 'object' || Array.isArray(d.jointCheck)) d.jointCheck = {};
+  const b = v === '1';
+  if(d.jointCheck.bowled === b) delete d.jointCheck.bowled;
+  else d.jointCheck.bowled = b;
+  saveLocal(); render();
+}
 /* The S6 card (UI-SPEC S6): on the Joints day only, live, backdated or being edited. Every value it shows
    comes out of cleanJointCheck, and every label from JOINT_INPUT. */
 function jointCheckCardHTML(){
@@ -2474,10 +2494,22 @@ function jointCheckCardHTML(){
   if(!d || !PROGRAM[d.workout] || PROGRAM[d.workout].group !== 'joints') return '';
   const jc = cleanJointCheck(d.jointCheck, false);
   const inputs = JOINT_AREAS.map(a=> `<div><label for="jc-${esc(a)}">${esc(JOINT_INPUT[a])}</label><input id="jc-${esc(a)}" type="number" inputmode="numeric" min="0" max="10" step="1" placeholder="0–10" value="${esc(a in jc ? String(jc[a]) : '')}" data-action="setJointPain" data-area="${esc(a)}"></div>`).join('');
+  const seg = (v, label, on)=> `<button${on ? ' class="active"' : ''} aria-pressed="${on ? 'true' : 'false'}" data-action="setJointBowled" data-v="${esc(v)}">${label}</button>`;
+  /* The hint follows the highest typed pain (D-08): 3–4 repeats the dose, 5 or more steps back, 0–2 says nothing. */
+  const top = Math.max(-1, ...JOINT_AREAS.filter(a=> a in jc).map(a=> jc[a]));
+  const hintText = top >= 5 ? 'Pain 5 or more: next Joints day, lower the load, range, step or sets for whatever hurts. Sharp or catching pain, new weakness or numbness: stop that exercise and get seen.'
+    : top >= 3 ? 'Pain 3–4: next Joints day repeats the same dose, with no ⬆ Add weight.' : '';
+  const hint = hintText ? `<div class="coach" style="background:var(--warm-bg);border:1px solid var(--warm-bd)">${hintText}</div>` : '';
   return `<div class="card">
       <div class="row">${kicker('After-session check')}<span class="muted" style="font-size:11px">optional</span></div>
       <p class="muted" style="font-size:12px;line-height:1.5;margin-top:4px">Pain right now: 0 is none, 10 is the worst.</p>
       <div class="stair-grid" style="margin-top:8px">${inputs}</div>
+      <button class="addset" data-action="fillJointZeros">Fill blanks with 0</button>
+      <div class="stair-grid" style="grid-template-columns:1fr;margin-top:16px"><div>
+        <label id="jc-bowled">Bowled in the last 48 hours?</label>
+        <div class="seg" style="margin:0" role="group" aria-labelledby="jc-bowled">${seg('0', 'No', jc.bowled === false)}${seg('1', 'Yes', jc.bowled === true)}</div>
+      </div></div>
+      ${hint}
     </div>`;
 }
 /* Roll the WEIGHT down into still-empty sets below. Fired on `change` (after the full
@@ -3015,7 +3047,9 @@ function editSession(idx){
                sets:kept.concat(Array.from({length:k}, ()=>({w:bw,r:'',skipped:false,reason:''}))) }, skip); }),
     stairs: s.stairs ? { level:s.stairs.level, seconds:s.stairs.seconds, skipped:!!s.stairs.skipped, reason:s.stairs.reason||'' } : { level:'', seconds:'', skipped:false, reason:'' },
     extras: s.extras ? JSON.parse(JSON.stringify(s.extras)) : blankExtras(s.workout),
-    sessionNote: s.note || ''
+    sessionNote: s.note || '',
+    /* Pain and bowled only: finishWorkout reads the next-morning answer from the stored row (JNT-04). */
+    jointCheck: cleanJointCheck(s.jointCheck, false)
   };
   saveLocal(); openHist=-1; toast('Editing — re-save to update this entry'); goSub('train','log');
 }
@@ -6094,6 +6128,8 @@ const ACTIONS = {
   setDraftDur:      { input: el => setDraftDur(el.value) },
   setSessionNote:   { input: el => setSessionNote(el.value) },
   setJointPain:     { change: el => setJointPain(el.dataset.area, el.value) },
+  fillJointZeros:   { click: () => fillJointZeros() },
+  setJointBowled:   { click: el => setJointBowled(el.dataset.v) },
   finishWorkout:    { click: () => finishWorkout() },
   discardWorkout:   { click: () => discardWorkout() },
   /* The extras cards (abs, forearms, dead hang) inside the active workout; their headers and the
