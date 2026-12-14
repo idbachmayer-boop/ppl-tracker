@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-nwh+RkwRHLQiKMXsK9my0K0KMmvaSAwrQFVqmmJ+5BI=' https://www.gstatic.com/firebasejs/10.14.1/ https://apis.google.com/js/api.js https://apis.google.com/_/scs/abc-static/; connect-src https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://api.open-meteo.com https://geocoding-api.open-meteo.com; frame-src https://ppl-tracker-a1d87.firebaseapp.com/__/auth/; img-src 'self' data:; style-src 'self' 'unsafe-inline'; manifest-src blob:; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-rS1MIdtCtLyEJ7L10Y5h8G9/NCWpz9XRQh2V8dWuX9U=' https://www.gstatic.com/firebasejs/10.14.1/ https://apis.google.com/js/api.js https://apis.google.com/_/scs/abc-static/; connect-src https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://api.open-meteo.com https://geocoding-api.open-meteo.com; frame-src https://ppl-tracker-a1d87.firebaseapp.com/__/auth/; img-src 'self' data:; style-src 'self' 'unsafe-inline'; manifest-src blob:; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -637,6 +637,20 @@ function equipKnown(name){
   const norm = s => String(s==null?'':s).trim().toLowerCase().replace(/\s+/g,' ');
   return Object.prototype.hasOwnProperty.call(EQUIP_DEFAULTS, norm(name));
 }
+/* What a Joints exercise's numbers mean (Phase 11.1, JNT-03). EX_KIND 'cm': the weight field holds a
+   step height. 'sec': reps holds a hold time and the weight stays blank. EX_SIDE 'leg' or 'side': the
+   station is logged each leg or each side. Keys are normalised names, as in EQUIP_DEFAULTS. Literals
+   only, read later by exKind and exSide at render time and never during boot. Neither is an
+   EQUIP_TYPES value, so neither can be edited in Settings or synced. */
+const EX_KIND = { "step-down":'cm', "side plank":'sec', "knees-bent side plank":'sec' };
+const EX_SIDE = {
+  "step-down":'leg',
+  "bird dog":'side', "pallof press":'side', "band pallof press":'side', "half-kneeling band hold":'side',
+  "cable hip abduction":'side', "side-lying or banded abduction":'side', "cable external rotation":'side',
+  "side-lying dumbbell rotation":'side', "band external rotation":'side', "side plank":'side',
+  "knees-bent side plank":'side', "dead bug":'side', "medicine-ball rotational throw":'side',
+  "cable rotation (fast, light)":'side', "band rotation (fast)":'side',
+};
 /* Ordered schema migrations. Each takes the data object up one version. Must be idempotent. */
 const MIGRATIONS = {
   1:d=>{ if(!d.hobbies) d.hobbies=DEFAULT_HOBBIES.slice(); if(!d.hobbyLog) d.hobbyLog=[]; if(!('lawn' in d)) d.lawn=null; if(!('wx' in d)) d.wx=null; return d; },
@@ -1140,6 +1154,36 @@ function fmtClock(ms){ return new Date(ms).toLocaleTimeString('en-US',{hour:'num
    anything), so every HTML sink wraps the result in esc(). Not escaped here, because the Markdown
    exporter and setStatus's title escape it themselves and would escape it twice. */
 function fmtSet(w,r){ if(w===''||w==null) return `${r}`; return `${(+w===0?'BW':w)}×${r}`; }
+/* One lookup in EX_KIND or EX_SIDE by exercise identity (JNT-03): every alias of the live registry row
+   first, so a renamed or merged step-down keeps cm, then the normalised name. Own keys only, so null, a
+   number or a name such as 'constructor' reads as ''. Called at render and save time only. */
+function exAttr(map, x){
+  const row = exRow(exKey(x));
+  const names = row && Array.isArray(row.aliases) ? row.aliases.slice() : [];
+  names.push(normEx(typeof x === 'string' ? x : (x && typeof x === 'object' ? x.name : '')));
+  for(let i = 0; i < names.length; i++){
+    if(typeof names[i] === 'string' && Object.prototype.hasOwnProperty.call(map, names[i])) return map[names[i]];
+  }
+  return '';
+}
+/* 'cm', 'sec' or '' for a name, an entry or an exercise key. */
+function exKind(x){ return exAttr(EX_KIND, x); }
+/* 'leg', 'side' or '', and always '' off the Joints day: the abs Dead bug keeps plain reps. */
+function exSide(x, workout){
+  if(typeof workout !== 'string' || !Object.prototype.hasOwnProperty.call(PROGRAM, workout)) return '';
+  const p = PROGRAM[workout];
+  if(!p || p.group !== 'joints') return '';
+  return exAttr(EX_SIDE, x);
+}
+function sideLabel(side){ return side === 'leg' ? 'each leg' : side === 'side' ? 'each side' : ''; }
+/* A set formatted for its exercise: a step height '8 cm×10', a hold '30 s', anything else as the plain
+   formatter above writes it. Plain text under the same contract: every HTML sink escapes it. */
+function fmtSetFor(x, w, r){
+  const kind = exKind(x);
+  if(kind === 'sec') return `${r} s`;
+  if(kind === 'cm' && w !== '' && w != null) return `${w} cm×${r}`;
+  return fmtSet(w, r);
+}
 function fmtMS(total){ total=+total||0; const m=Math.floor(total/60), s=total%60; return `${m}:${String(s).padStart(2,'0')}`; }
 /* Estimated 1-rep max (Epley). BW(0) or blank → 0 (excluded from strength charts). */
 function e1rm(w,r){ w=+w; r=+r; if(!w||!r) return 0; return w*(1+r/30); }
@@ -1228,6 +1272,11 @@ function cardTopWeight(sets){
 /* The card's equipment tag (D-05): "dumbbell · +2.5", "barbell · +5", or "bodyweight" with no step.
    Built only from EQUIP_LABEL and the numeric step, so a hostile stored type reads as the guess. */
 function equipTagText(name, w){
+  /* A step height or a hold time has no equipment step (JNT-03). updPlates rewrites this tag on every
+     weight keystroke, so the kind is decided here, never only at render. */
+  const tagKind = exKind(name);
+  if(tagKind === 'cm') return 'step height · cm';
+  if(tagKind === 'sec') return 'timed hold · seconds';
   const t = equipOf(name), s = weightStep(name, w);
   return s == null ? EQUIP_LABEL[t] : EQUIP_LABEL[t] + ' · +' + s;
 }
@@ -1362,7 +1411,10 @@ function addWeightInfo(workout, slotIndex, name, who){
   /* The next weight the exercise can load, not lastW + step: an off-ladder 62 lb dumbbell goes to 65,
      never 67 (D-17). On the ladder this is exactly one step, as before (WR-04). */
   const floor = loadFloor(eq, v.lastW);
-  return { allTop:v.allTop, lastW:v.lastW, newW: step == null ? null : floor + ladderStep(eq, floor), hasLoad:v.hasLoad };
+  /* A step height or a hold time is never a load (JNT-03): no next number, whatever type Settings gives
+     the exercise, so the prefill keeps the last height and the card names the Joints progression. */
+  const noLoadKind = exKind(eq) !== '';
+  return { allTop:v.allTop, lastW:v.lastW, newW: (noLoadKind || step == null) ? null : floor + ladderStep(eq, floor), hasLoad:v.hasLoad };
 }
 /* Per-set "beat last time" badge: ✓ beat, = tied, '' under (compared at the matched weight). */
 function badgeState(st, t){
@@ -2166,6 +2218,9 @@ function viewActive(){
     /* A skipped exercise is one quiet line with Undo (D-11). It is checked before the collapsed branch
        and ignores collapsedEx without clearing it, so Undo brings the card back as it was. */
     if(entry && entry.skipped === true) return `<div class="ex-card"><div class="ex-accent ${barClass(g)}"></div><div class="ex-body"><div class="skip-note" style="margin:0"><span>${ph('skip-forward','lead')}<strong>${esc(entry.name)}</strong> · ${skipTailHTML(entry)}</span><button data-action="unskipExercise" data-i="${esc(i)}">Undo</button></div></div></div>`;
+    /* What this exercise's numbers mean (JNT-03): a step height in cm, a hold in seconds, or a load; and
+       whether it is logged each leg or each side. Both follow the selected exercise, not the slot. */
+    const kind = exKind(entry), side = exSide(entry, name), sideTxt = sideLabel(side);
     if(collapsedEx.has(i)){ // collapsed to a one-line summary to cut scrolling
       const done = entry.sets.filter(x=>!x.skipped && x.r!=='');
       const summary = done.length ? done.map(x=>fmtSet(x.w,x.r)).join(', ') : 'no sets yet';
@@ -2184,14 +2239,18 @@ function viewActive(){
     const real = ref ? ref.entry.sets.filter(x=>!x.skipped && x.r!=='') : [];
     let lastLine = `<span class="muted">No previous data — set your baseline.</span>`, flag='', noteHint='';
     if(ref){
-      lastLine = `Last time (${fmtDate(ref.date)}): <strong>${esc(real.map(x=> fmtSet(x.w,x.r)).join(',  '))||'—'}</strong>`;
+      lastLine = `Last time (${fmtDate(ref.date)}): <strong>${esc(real.map(x=> fmtSetFor(ref.entry, x.w, x.r)).join(',  '))||'—'}</strong>`;
       const aw = addWeightInfo(name, i, entry.name, entry);
-      /* Bodyweight (weight 0 or blank) at the top has no next number to suggest (PROG-05, D-08). */
-      flag = (aw && aw.allTop) ? `<span class="flag">⬆ Add weight${(aw.hasLoad && aw.newW != null)?` → ${esc(aw.newW)} ${esc(DB.unit)}`:' (belt) or harder variation'}</span>` : '';
+      /* Bodyweight (weight 0 or blank) at the top has no next number to suggest (PROG-05, D-08). A step
+         height is never a load: a higher step is the progression (JNT-03). */
+      flag = (aw && aw.allTop)
+        ? `<span class="flag">${kind === 'cm' ? '⬆ Higher step'
+            : `⬆ Add weight${(aw.hasLoad && aw.newW != null)?` → ${esc(aw.newW)} ${esc(DB.unit)}`:' (belt) or harder variation'}`}</span>`
+        : '';
       if(ref.entry.note) noteHint = `<div class="last-note">📝 Last note: ${esc(ref.entry.note)}</div>`;
     } else if(alt){
       const altReal = alt.entry.sets.filter(x=>!x.skipped && x.r!=='');
-      lastLine = `Last time (${fmtDate(alt.date)} · ${esc(alt.workout)}): <strong>${esc(altReal.map(x=> fmtSet(x.w,x.r)).join(',  '))||'—'}</strong>`;
+      lastLine = `Last time (${fmtDate(alt.date)} · ${esc(alt.workout)}): <strong>${esc(altReal.map(x=> fmtSetFor(alt.entry, x.w, x.r)).join(',  '))||'—'}</strong>`;
       /* Only translate when those reps sit outside this slot's range — that's the case where the
          old load doesn't transfer. Same-range history speaks for itself. Display only, never
          pre-filled: a suggestion shouldn't quietly become a logged number. */
@@ -2231,7 +2290,7 @@ function viewActive(){
       const [bt,bc,btitle] = setStatus(i,k);
       return `<div class="set-grid">
         <span class="set-no">${k+1}</span>
-        <input type="number" inputmode="decimal" id="w-${i}-${k}" placeholder="0=BW" value="${esc(st.w)}" data-action="setWeight" data-i="${esc(i)}" data-k="${esc(k)}">
+        <input type="number" inputmode="decimal" id="w-${i}-${k}" placeholder="${kind === 'cm' ? 'cm' : '0=BW'}" value="${esc(st.w)}" data-action="setWeight" data-i="${esc(i)}" data-k="${esc(k)}">
         <input type="number" inputmode="numeric" id="r-${i}-${k}" placeholder="${esc(repHint(i,k))}" value="${esc(st.r)}" data-action="setReps" data-i="${esc(i)}" data-k="${esc(k)}">
         <span id="tgt-${i}-${k}" class="tgt-badge ${bc}" title="${esc(btitle||'')}">${bt}</span>
         <button class="skip-set" data-action="skipSet" data-i="${esc(i)}" data-k="${esc(k)}" title="skip this set">${ph('skip-forward')}</button>
@@ -2242,10 +2301,10 @@ function viewActive(){
       <div class="ex-accent ${barClass(g)}"></div>
       <div class="ex-body">
         <div class="ex-head">
-          <div class="ex-meta">${s.muscle} · ${s.movement}${s.note?' · '+s.note:''} · <a href="${gsearch(entry.name)}" target="_blank" rel="noopener" style="color:var(--link);font-weight:600;white-space:nowrap">how-to ${ph('arrow-square-out')}</a></div>
+          <div class="ex-meta">${s.muscle} · ${s.movement}${s.note?' · '+s.note:''}${sideTxt?' · '+sideTxt:''} · <a href="${gsearch(entry.name)}" target="_blank" rel="noopener" style="color:var(--link);font-weight:600;white-space:nowrap">how-to ${ph('arrow-square-out')}</a></div>
           <div class="ex-controls">${exUnfinished(entry).length ? `<button class="skip-set" data-action="skipExercise" data-i="${esc(i)}" title="skip this exercise" aria-label="Skip this exercise">${ph('skip-forward')}</button>` : ''}<button class="skip-set" data-action="toggleExCollapse" data-i="${esc(i)}" title="collapse">${ph('caret-up')}</button></div>
         </div>
-        <div class="ex-targets"><span class="range-badge">${rangeText(rng)} reps</span>${flag}</div>
+        <div class="ex-targets"><span class="range-badge">${rangeText(rng)} ${kind === 'sec' ? 'sec' : 'reps'}${sideTxt ? ' ' + sideTxt : ''}</span>${s.cue ? `<span class="muted" style="font-size:12px">${esc(s.cue)}</span>` : ''}${flag}</div>
         <select data-action="pickEx" data-i="${esc(i)}">${opts}</select>
         ${equipAsk.has(exKey(entry))
           ? equipPickerHTML(exKey(entry), entry.name)
@@ -2254,11 +2313,11 @@ function viewActive(){
         ${open ? exhPanelHTML(i, entry) : ''}
         ${noteHint}
         ${coachHint}
-        <div class="set-grid" style="margin-bottom:4px"><span></span><span class="colhead">Weight</span><span class="colhead">Reps</span><span></span><span></span><span></span></div>
+        <div class="set-grid" style="margin-bottom:4px"><span></span><span class="colhead">${kind === 'cm' ? 'Step cm' : 'Weight'}</span><span class="colhead">Reps${side ? '/' + side : ''}</span><span></span><span></span><span></span></div>
         ${setRows}
         <button class="addset" data-action="addSet" data-i="${esc(i)}">+ Add set</button>
         ${isBarbell(entry)&&DB.unit==='lb'?`<div class="muted" id="plates-${i}" style="font-size:12px;margin-top:8px">${platesText(Math.max(0,...entry.sets.filter(x=>!x.skipped&&x.w!==''&&+x.w>0).map(x=>+x.w))||'', barWeight(entry), barStyle(entry))}</div>`:''}
-        ${i===0?`<div class="warm">
+        ${i===0 && g!=='joints'?`<div class="warm">
           <button class="warm-toggle" data-action="toggleWarm" data-i="${esc(i)}">${ph('fire','lead')}Warm-up ramp</button>
           <div class="warm-table hidden" id="warm-${i}"></div>
         </div>`:''}

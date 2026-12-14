@@ -190,6 +190,8 @@ function loadApp(htmlPath, seed, opts){
     'SPECIALIZED_OPTIONS','accClass','barClass',
     /* Mobility and the bedtime stretches (Phase 11.1, JNT-06). */
     'STRETCHES','MOBILITY','STRETCH_ITEMS',
+    /* What a Joints exercise's numbers mean (Phase 11.1, JNT-03): two literal maps and the range text. */
+    'EX_KIND','EX_SIDE','rangeText',
   ];
   const api = vm.runInContext(`({
     ${names.map(n=>`${n}: (typeof ${n}!=='undefined' ? ${n} : undefined)`).join(',\n    ')},

@@ -13069,6 +13069,120 @@ const jnDailyDay = () => JN_DAILY.reduce((o, n) => { o[n] = true; return o; }, {
      { threw, r });
 }
 
+/* ── JNT-03: the Log card speaks cm, seconds and "each side" (Phase 11.1, plan 02) ──
+   exKind, exSide, sideLabel and fmtSetFor are function declarations, reached through __sandbox with a
+   typeof guard, so a missing one fails by name instead of crashing the run. History is seeded as a
+   plain stored session with the exercise at its Joints slot index; the slots before it carry their
+   first example with no sets, which no reader counts as history. */
+const jnFn = (a, n) => (a && a.__sandbox && typeof a.__sandbox[n] === 'function') ? a.__sandbox[n] : null;
+function jnHist(a, id, n, slot, name, pairs){
+  const slots = a.PROGRAM[JN].slots;
+  const entries = slots.slice(0, slot).map(s => ({ name: s.examples[0], sets: [] }));
+  entries.push({ name, sets: pairs.map(p => ({ w: String(p[0]), r: String(p[1]), skipped: false })) });
+  a.DB.sessions.push(jnSession(id, n, entries));
+}
+function jnSpan(c, open){
+  const at = String(c || '').indexOf(open);
+  return at < 0 ? null : c.slice(at + open.length, c.indexOf('</span>', at));
+}
+const jnFlag = c => jnSpan(c, '<span class="flag">');
+const jnBadge = c => jnSpan(c, '<span class="range-badge">');
+const jnHeads = c => String(c || '').split('<span class="colhead">').slice(1).map(x => x.slice(0, x.indexOf('</span>')));
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp(b => jnHist(b, 'jt1', -3, 0, 'Step-down', [[8, 10], [8, 10]]));
+    const d = jnStart(a);
+    r.prefill = d.entries[0].sets.map(x => x.w);
+    const c = jnCard(a.viewActive(), 0);
+    r.missing = ['Knee · Step-down · each leg', '6–10 reps each leg', '3 s down', 'Step cm', 'Reps/leg',
+                 'placeholder="cm"', 'step height · cm', '8 cm×10', '⬆ Higher step'].filter(t => !c.includes(t));
+    r.ramp = c.includes('Warm-up ramp');
+    r.flag = jnFlag(c);
+    fireAction(a, 'input', fakeEl({ action: 'setWeight', i: '0', k: '0' }, { value: '10' }));
+    r.tag = a.__sandbox.document.getElementById('equip-tag-0').textContent;
+    r.w = d.entries[0].sets[0].w;
+  } catch(e){ threw = e.message; }
+  ok('JNT-03 tracer: a step-down reads cm on its card, keeps its last height, and flags ⬆ Higher step with no lb and no warm-up ramp',
+     !threw && JSON.stringify(r.prefill) === '["8","8"]' && r.missing.length === 0 && r.ramp === false
+       && r.flag === '⬆ Higher step', { threw, r });
+  ok("JNT-03 tracer (live tag): typing a height keeps the equipment line at 'step height · cm'",
+     !threw && r.w === '10' && r.tag === 'step height · cm', { threw, r });
+}
+{
+  let c = '', threw = null;
+  try {
+    const a = jnApp(b => jnHist(b, 'jt2', -3, 0, 'Step-down', [[8, 10], [8, 9]]));
+    jnStart(a);
+    c = jnCard(a.viewActive(), 0);
+  } catch(e){ threw = e.message; }
+  ok('JNT-03 boundary: a step-down with one set at 9 of 10 has no flag',
+     !threw && c.includes('8 cm×10') && c.includes('8 cm×9') && !c.includes('class="flag"'), { threw, flag: jnFlag(c) });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    const k = jnFn(a, 'exKind');
+    r.plain = k ? [k('Step-down'), k('  step-DOWN ')] : null;
+    a.DB.exercises = [{ id: 'step-down', name: 'Box step-down', aliases: ['step-down', 'box step-down'], equip: 'bodyweight', equipAt: 0 }];
+    r.renamed = k ? k({ name: 'Box step-down', exId: 'step-down' }) : null;
+    r.none = k ? [k('Back squat'), k(null), k(42), k('constructor'), k({ name: '__proto__' })] : null;
+  } catch(e){ threw = e.message; }
+  ok('JNT-03 identity: exKind reads cm through any spelling, a renamed registry row and its aliases, and nothing for other or hostile input',
+     !threw && JSON.stringify(r.plain) === '["cm","cm"]' && r.renamed === 'cm'
+       && JSON.stringify(r.none) === '["","","","",""]', { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    const f = jnFn(a, 'fmtSetFor');
+    r.cm = f ? [f('Step-down', '8', '10'), f('Step-down', '7.5', '10'), f('Step-down', '', '10')] : null;
+    r.loaded = f ? f('Back squat', '135', '5') : null;
+    r.plain = a.__sandbox.fmtSet('135', '5');
+    a.DB.unit = 'kg';
+    r.kg = f ? f('Step-down', '8', '10') : null;
+  } catch(e){ threw = e.message; }
+  ok('JNT-03 precision and empty: a height shows exactly as typed in cm in either unit, a blank height shows reps only, and a loaded set formats as before',
+     !threw && JSON.stringify(r.cm) === '["8 cm×10","7.5 cm×10","10"]' && r.kg === '8 cm×10'
+       && r.loaded === r.plain && r.plain === '135×5', { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    const names = new Set(a.PROGRAM[JN].slots.flatMap(s => s.examples).map(a.normEx));
+    r.kind = a.EX_KIND ? Object.keys(a.EX_KIND).filter(k => !names.has(k)) : null;
+    r.side = a.EX_SIDE ? Object.keys(a.EX_SIDE).filter(k => !names.has(k)) : null;
+    r.sizes = [a.EX_KIND && Object.keys(a.EX_KIND).length, a.EX_SIDE && Object.keys(a.EX_SIDE).length];
+  } catch(e){ threw = e.message; }
+  ok('JNT-03 maps: every EX_KIND and EX_SIDE key is the normalised name of a Joints example (no typo key)',
+     !threw && Array.isArray(r.kind) && r.kind.length === 0 && Array.isArray(r.side) && r.side.length === 0
+       && r.sizes[0] === 3 && r.sizes[1] === 16, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    a.DB.draft = null;
+    a.__sandbox.startWorkout('PUSH 1');
+    const c = jnCard(a.viewActive(), 0);
+    r.heads = jnHeads(c);
+    r.badge = jnBadge(c);
+    r.ramp = c.includes('Warm-up ramp');
+    r.placeholder = c.includes('placeholder="0=BW"');
+  } catch(e){ threw = e.message; }
+  ok('JNT-03 no regression: a PUSH 1 card keeps Weight and Reps, a plain reps badge and the warm-up ramp',
+     !threw && JSON.stringify(r.heads) === '["Weight","Reps"]' && typeof r.badge === 'string'
+       && / reps$/.test(r.badge) && !r.badge.includes('each') && r.ramp && r.placeholder, { threw, r });
+}
+
 /* Every async block must settle before the summary prints or the process exits; asyncBlock()
    already turns a throw or a timeout into a FAIL, so Promise.all here never rejects. */
 Promise.all(pendingAsync).then(async () => {
