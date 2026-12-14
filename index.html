@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-X5MRgJn75A44IAWxDuaQbiq/0hPkIwKVZXONZy8Z8wk=' https://www.gstatic.com/firebasejs/10.14.1/ https://apis.google.com/js/api.js https://apis.google.com/_/scs/abc-static/; connect-src https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://api.open-meteo.com https://geocoding-api.open-meteo.com; frame-src https://ppl-tracker-a1d87.firebaseapp.com/__/auth/; img-src 'self' data:; style-src 'self' 'unsafe-inline'; manifest-src blob:; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-FspfpLkdwQNU1XVzLwF6qmvokq6zRO7f+tYQU6adV7g=' https://www.gstatic.com/firebasejs/10.14.1/ https://apis.google.com/js/api.js https://apis.google.com/_/scs/abc-static/; connect-src https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://api.open-meteo.com https://geocoding-api.open-meteo.com; frame-src https://ppl-tracker-a1d87.firebaseapp.com/__/auth/; img-src 'self' data:; style-src 'self' 'unsafe-inline'; manifest-src blob:; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1067,7 +1067,13 @@ function jointGate(workout, skipId){
 function jointBannerHTML(gate){
   if(!gate || !gate.paused) return '';
   const areas = gate.areas.map(x=> `${esc(JOINT_WORD[x.area])} ${esc(x.v)}`).join(', ');
-  const text = `Last Joints day: pain 3–4 (${areas}). <strong>⬆ Add weight is paused today</strong> — repeat the same dose.`;
+  const lower = ' <strong>⬆ Add weight is paused today.</strong> Lower the load, range, step or sets for whatever hurt.';
+  /* A "Not yet" morning alone pauses (Ian, 2026-12-13); pain 5 or more, or 3–4 that was still there next
+     morning, steps back; pain 3–4 with a good or unanswered morning repeats the dose. */
+  const text = gate.max < 3 ? 'Last Joints day: not back to normal the next morning. <strong>⬆ Add weight is paused today.</strong> Lower the load, range, step or sets for whatever hurt.'
+    : (gate.max >= 5 || gate.morningFalse)
+      ? `Last Joints day: pain ${gate.max >= 5 ? '5 or more' : '3–4'} (${areas})${gate.morningFalse ? ', and not back to normal the next morning' : ''}.` + lower
+      : `Last Joints day: pain 3–4 (${areas}). <strong>⬆ Add weight is paused today</strong> — repeat the same dose.`;
   return `<div class="coach" style="background:var(--warm-bg);border:1px solid var(--warm-bd)">${ph('warning','lead')}${text}</div>`;
 }
 /* Most recent REAL performance of a given slot (ignores skipped days and skipped sets).
@@ -2214,6 +2220,9 @@ function startWorkout(name){
   }
   if(!DB.draft || DB.draft.workout!==name){
     collapsedEx.clear(); openExHist = -1; logReturn = null;
+    /* The D-08 gate the Log screen shows (JNT-05): while it holds, no slot prefills its raised weight, so the
+       banner and the inputs agree. A paused slot keeps its last weight, exactly as a slot below the top does. */
+    const gate = jointGate(name, null), paused = !!(gate && gate.paused);
     DB.draft = { workout:name, date:todayISO(), startedAt:Date.now(),
       entries: PROGRAM[name].slots.map((s,i)=>{
         const ref = lastRealEntry(name,i);
@@ -2224,7 +2233,7 @@ function startWorkout(name){
         const real = ref? ref.entry.sets.filter(x=>!x.skipped && x.r!=='') : [];
         e.sets = Array.from({length:s.sets},(_,k)=>{
           let w='';
-          if(aw) w = (aw.allTop && aw.hasLoad && aw.newW != null) ? String(aw.newW) : (real[k]? real[k].w : (real.length? real[real.length-1].w : ''));
+          if(aw) w = (!paused && aw.allTop && aw.hasLoad && aw.newW != null) ? String(aw.newW) : (real[k]? real[k].w : (real.length? real[real.length-1].w : ''));
           return { w, r:'', skipped:false, reason:'' };
         });
         /* An optional slot (the Joints throw) starts off on every new draft, whatever last week did. */

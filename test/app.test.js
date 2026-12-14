@@ -14606,6 +14606,156 @@ function jn6Render(seed){
   ok('JNT-05 scope: a PUSH 1 draft never shows the banner, and jointGate answers null for any workout that is not an own Joints key',
      !threw && r.workout === 'PUSH 1' && r.banner === false && r.gate === null && r.own === null && r.joints === true, { threw, r });
 }
+/* The S3 banner rows (UI-SPEC S3). JN6_LOWER is the step-back tail every row but "repeat the dose" ends with. */
+const JN6_LOWER = ' <strong>⬆ Add weight is paused today.</strong> Lower the load, range, step or sets for whatever hurt.';
+const JN6_MORNING = 'Last Joints day: not back to normal the next morning.' + JN6_LOWER;
+/* What a jointCheck on the last Joints day draws on the next one: the banner sentence after the
+   warning icon (or '' when there is none) and how many ⬆ flags the Log screen holds. */
+function jn6State(jc){
+  const { html } = jn6Render(b => jn6Hist(b, 'jg-1', -7, jc));
+  const at = html.indexOf(JN6_COACH);
+  const coach = at < 0 ? '' : html.slice(at + JN6_COACH.length, html.indexOf('</div>', at));
+  const text = coach.includes('Last Joints day') ? coach.slice(coach.indexOf('Last Joints day')) : '';
+  return { text, flags: html.split('class="flag"').length - 1, flag2: jnFlag(jnCard(html, 2)) };
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    r.five = jn6State({ knee: 5 });
+    r.fourNo = jn6State({ knee: 4, morning: false });
+    r.fourYes = jn6State({ knee: 4, morning: true });
+  } catch(e){ threw = e.message; }
+  ok('JNT-05 bands: pain 5 reads "5 or more" with the step-back tail; pain 4 with a "Not yet" morning reads "3–4 …, and not back to normal the next morning" with the tail; pain 4 with a good morning stays "repeat the same dose"',
+     !threw && r.five.text === 'Last Joints day: pain 5 or more (knee 5).' + JN6_LOWER && r.five.flags === 0
+     && r.fourNo.text === 'Last Joints day: pain 3–4 (knee 4), and not back to normal the next morning.' + JN6_LOWER && r.fourNo.flags === 0
+     && r.fourYes.text === JN6_REPEAT && r.fourYes.flags === 0, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    r.low = jn6State({ knee: 1, morning: false });
+    r.only = jn6State({ morning: false });
+    r.fine = jn6State({ knee: 1, morning: true });
+  } catch(e){ threw = e.message; }
+  ok('JNT-05 morning: a "Not yet" answer alone pauses (pain 1 or no pain at all) with the "not back to normal" banner; pain 1 and back to normal shows no banner and keeps the flags',
+     !threw && r.low.text === JN6_MORNING && r.low.flags === 0 && r.only.text === JN6_MORNING && r.only.flags === 0
+     && r.fine.text === '' && r.fine.flag2 === '⬆ Add weight → 17.5 lb', { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try { r.s = jn6State({ knee: 4, elbow: 2, wrist: 3, back: 6 }); } catch(e){ threw = e.message; }
+  ok('JNT-05 areas: only the areas at 3 or more are named, in knee, elbow, wrist, low back order, and the highest sets the band',
+     !threw && r.s.text === 'Last Joints day: pain 5 or more (knee 4, wrist 3, low back 6).' + JN6_LOWER, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try { r.three = jn6State({ knee: 3 }); r.two = jn6State({ knee: 2 }); } catch(e){ threw = e.message; }
+  ok('JNT-05 boundary: pain of exactly 3 pauses with the 3–4 banner; pain 2 does not, and the flag stays',
+     !threw && r.three.text === 'Last Joints day: pain 3–4 (knee 3). <strong>⬆ Add weight is paused today</strong> — repeat the same dose.'
+     && r.three.flags === 0 && r.two.text === '' && r.two.flag2 === '⬆ Add weight → 17.5 lb', { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const w = jc => { const d = jnStart(jnApp(b => jn6Hist(b, 'jg-1', -7, jc))); return d.entries[2].sets.map(x => x.w).concat(d.entries[1].sets.map(x => x.w)); };
+    r.paused = w({ knee: 4 });
+    r.morning = w({ morning: false });
+    r.clean = w({ knee: 1 });
+  } catch(e){ threw = e.message; }
+  ok('JNT-05 prefill: while paused the Pallof press starts at the last weight, 15 (never raised, never lowered); after a clean day it starts at 17.5',
+     !threw && canon(r.paused) === canon(['15', '15', '0', '0']) && canon(r.morning) === canon(['15', '15', '0', '0'])
+     && canon(r.clean) === canon(['17.5', '17.5', '0', '0']), { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const older = (b, jc) => jn6Hist(b, 'jg-old', -14, jc);
+    r.behind = jn6Render(b => { older(b, { knee: 6 }); jn6Hist(b, 'jg-new', -7, { knee: 1 }); }).html.includes(JN6_PAUSED);
+    const sk = jn6Render(b => { older(b, { knee: 6 }); b.DB.sessions.push({ id: 'jg-skip', workout: JN, date: dayOff(-3), skipped: true, reason: '', entries: [], stairs: null }); b.__sandbox.sortSessions(); }).html;
+    r.skipped = sk.includes('Last Joints day: pain 5 or more (knee 6).' + JN6_LOWER);
+  } catch(e){ threw = e.message; }
+  ok('JNT-05 ordering: an older painful Joints day behind a newer clean one does not pause; a newer skipped Joints day is passed over and the painful one still does',
+     !threw && r.behind === false && r.skipped === true, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp(b => { jn6Hist(b, 'jg-old', -14, { knee: 6 }); jn6Hist(b, 'jg-new', -7, { knee: 1 }); });
+    a.DB.draft = null;
+    a.__sandbox.editSession(a.DB.sessions.findIndex(s => s.id === 'jg-new'));
+    r.editRef = a.DB.draft && a.DB.draft.editRef;
+    const html = a.viewActive();
+    r.banner = html.includes('Last Joints day: pain 5 or more (knee 6).' + JN6_LOWER);
+    r.flags = html.split('class="flag"').length - 1;
+    const g = jnFn(a, 'jointGate');
+    r.unskipped = g ? !!(g(JN, null) || {}).paused : 'missing';
+  } catch(e){ threw = e.message; }
+  ok('JNT-05 edit: editing the newer clean Joints day judges it by the older painful one, never by itself (the 5-or-more banner, no flags)',
+     !threw && r.editRef === 'jg-new' && r.banner && r.flags === 0 && r.unskipped === false, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp(b => jn6Hist(b, 'jg-1', -7, { knee: 1 }));
+    const d = jnStart(a);
+    d.jointCheck = { knee: 8, back: 9 };
+    const html = a.viewActive();
+    r.banner = html.includes(JN6_PAUSED);
+    r.flag2 = jnFlag(jnCard(html, 2));
+    const g = jnFn(a, 'jointGate');
+    const src = g ? Function.prototype.toString.call(g).replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '') : '';
+    r.draftFree = !!g && !/DB\.draft/.test(src) && !/\bdraft\b/.test(src);
+  } catch(e){ threw = e.message; }
+  ok('JNT-05 live: pain typed into today\'s own check never hides today\'s flags, and jointGate\'s source never reads the draft',
+     !threw && r.banner === false && r.flag2 === '⬆ Add weight → 17.5 lb' && r.draftFree, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const first = jn6Render(null);
+    r.firstBanner = first.html.includes(JN6_PAUSED);
+    const g = jnFn(first.a, 'jointGate');
+    r.firstGate = g ? g(JN, null) : 'missing';
+    r.noCheck = jn6State(undefined);
+  } catch(e){ threw = e.message; }
+  ok('JNT-05 empty: the first Joints day ever has no gate and no banner; a Joints day after one with no check stored shows no banner and the normal flags',
+     !threw && r.firstBanner === false && r.firstGate === null && r.noCheck.text === '' && r.noCheck.flag2 === '⬆ Add weight → 17.5 lb', { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    r.states = [{ knee: '9' }, 'x', ['9'], null, { knee: 9.5, back: -1, morning: 'false' }, { knee: '<b>9</b>' }].map(jc => {
+      const s = jn6State(jc);
+      const d = jnStart(jnApp(b => jn6Hist(b, 'jg-1', -7, jc)));
+      return { text: s.text, flag2: s.flag2, w: d.entries[2].sets[0].w };
+    });
+  } catch(e){ threw = e.message; }
+  ok('JNT-05 hostile: a jointCheck of strings, an array, null, out-of-range numbers or markup pauses nothing, throws nothing, and prefills the raise',
+     !threw && r.states.every(s => s.text === '' && s.flag2 === '⬆ Add weight → 17.5 lb' && s.w === '17.5'), { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const m = jnMutApp('paused: max >= 3 ||', 'paused: max > 3 ||', b => jn6Hist(b, 'jg-1', -7, { knee: 3 }));
+    r.changed = m.changed;
+    jnStart(m.a);
+    r.mutBanner = m.a.viewActive().includes(JN6_PAUSED);
+    r.realBanner = jn6State({ knee: 3 }).text !== '';
+  } catch(e){ threw = e.message; }
+  ok('JNT-05 mutant: with the threshold made strict (">" for ">="), pain of exactly 3 no longer pauses, so the boundary check would catch it',
+     !threw && r.changed === true && r.mutBanner === false && r.realBanner === true, { threw, r });
+}
 /* Every async block must settle before the summary prints or the process exits; asyncBlock()
    already turns a throw or a timeout into a FAIL, so Promise.all here never rejects. */
 Promise.all(pendingAsync).then(async () => {
