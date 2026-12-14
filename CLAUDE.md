@@ -120,6 +120,14 @@ finished entry or set still carries one.
 - **Theme:** "Nocturne". Colours come from the `:root` custom properties; don't hard-code hex.
 - **Schema:** bump `SCHEMA` and add an entry to `MIGRATIONS`. Migrations must be idempotent and must
   never downgrade `_schema`.
+- **Exercise kinds:** `EX_KIND` marks a step-down's `w` as centimetres and a side plank's `r` as
+  seconds, and `EX_SIDE` marks the Joints day's each-side exercises. Every reader of `w` and `r` goes
+  through `exKind()` and `fmtSetFor()`: a kinded exercise never reaches a PR, a trophy, an e1RM or the
+  plate math, and the suite names any new reader that calls `fmtSet` directly. Key a guard on
+  `exKind`, never on a blank `w`, because a slot switched to Side plank can keep a hidden weight. The
+  kind map is a literal, never an `EQUIP_TYPES` value, so Settings cannot retype it. Changing what a
+  step-down's `w` means later needs a migration that rewrites those rows: `touch()` them, persist
+  immediately, and add a stale-device replay test.
 
 ## Adding a new tracked thing
 

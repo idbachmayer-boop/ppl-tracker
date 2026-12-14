@@ -13645,6 +13645,66 @@ function jn3Strength(a, name){
   ok("JNT-03 no regression: the PUSH 1 preview still reads '3×5–8' and 'Chest · Horizontal push', and the LEGS 1 lunges row says each leg from its slot note only",
      !threw && r.push.length === 0 && r.legs === true && r.side === false, { threw, r });
 }
+/* The export: one Joints session as a stored row. `plankW` is the side plank's stored weight, blank
+   unless a check needs the hidden weight a switched slot leaves behind. */
+function jn3Export(plankW){
+  const set = (w, r) => ({ w: String(w), r: String(r), skipped: false });
+  return jnSession('jE', -2, [{ name: 'Step-down', sets: [set(8, 10)] }, { name: '45° back extension', sets: [set(0, 12)] },
+    { name: 'Pallof press', sets: [set(15, 12)] }, { name: 'Cable hip abduction', sets: [] },
+    { name: 'Cable external rotation', sets: [] }, { name: 'Side plank', sets: [set(plankW || '', 30)] }]);
+}
+const jn3Cells = (rows, name) => rows.filter(x => x.exercise === name).map(x => [x.weight, x.reps]);
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    const rows = a.sessionRows(jn3Export());
+    r.cells = ['Step-down', 'Side plank', 'Pallof press', '45° back extension'].map(n => jn3Cells(rows, n));
+    const want = JSON.stringify(a.COLLECTIONS.sessions.columns.map(c => c.field));
+    r.keys = rows.length === 4 && rows.every(x => JSON.stringify(Object.keys(x)) === want);
+  } catch(e){ threw = e.message; }
+  ok("JNT-03 export: the step-down exports '8 cm' and '10 each leg', the side plank '30 s each side', the Pallof press '12 each side', the back extension plain '12', and every row keeps the sessions columns",
+     !threw && JSON.stringify(r.cells) === JSON.stringify([[['8 cm', '10 each leg']], [['', '30 s each side']], [['15', '12 each side']], [['0', '12']]])
+       && r.keys === true, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    r.cells = jn3Cells(a.sessionRows(jn3Export('25')), 'Side plank');
+  } catch(e){ threw = e.message; }
+  ok("JNT-03 export (hidden weight): a side plank's leftover weight from a switched slot never reaches the export",
+     !threw && JSON.stringify(r.cells) === JSON.stringify([['', '30 s each side']]), { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    const s = { id: 'jQ', workout: 'PUSH 1', date: dayOff(-2), endedAt: 280,
+      entries: [{ name: 'Barbell bench press', sets: [{ w: '135', r: '8', skipped: false }] }],
+      extras: { abs: { name: 'Dead bug', sets: [{ w: '0', r: '10', skipped: false }] } } };
+    r.cells = jn3Cells(a.sessionRows(s), 'Dead bug');
+  } catch(e){ threw = e.message; }
+  ok("JNT-03 export scope: the abs accessory 'Dead bug' on a PUSH day exports plain reps '10'",
+     !threw && JSON.stringify(r.cells) === JSON.stringify([['0', '10']]), { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    a.DB.sessions.push(jn3Export());
+    a.__sandbox.sortSessions();
+    const md = a.buildMarkdownExport();
+    r.cm = md.includes('8 cm');
+    r.sec = md.includes('30 s each side');
+  } catch(e){ threw = e.message; }
+  ok("JNT-03 export file: the Markdown export of a Joints session says '8 cm' and '30 s each side'",
+     !threw && r.cm === true && r.sec === true, { threw, r });
+}
 
 /* Every async block must settle before the summary prints or the process exits; asyncBlock()
    already turns a throw or a timeout into a FAIL, so Promise.all here never rejects. */
