@@ -255,7 +255,7 @@ his joints felt, so the next session backs off instead of adding weight when som
   6. Three new stretches appear in Core & mobility, and no past day's stretch count or streak changes
      (JNT-06).
 
-**Plans:** 1/7 plans executed
+**Plans:** 2/7 plans executed
 
 Plans:
 **Wave 1**
@@ -264,7 +264,7 @@ Plans:
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
-- [ ] 11.1-02-PLAN.md — The Log card speaks cm, seconds and "each side"; cm and seconds never become a load (JNT-03)
+- [x] 11.1-02-PLAN.md — The Log card speaks cm, seconds and "each side"; cm and seconds never become a load (JNT-03)
 
 **Wave 3** *(blocked on Wave 2 completion)*
 

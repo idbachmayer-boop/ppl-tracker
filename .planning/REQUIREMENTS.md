@@ -107,7 +107,7 @@ Spec: the "Final plan and takeaways" and "For implementation" sections of Ian's 
 - [x] **JNT-02**: Every slot offers the spec's alternates, so a busy station can be swapped mid-workout.
   Each alternate keeps its own history and, where the spec differs, its own rep range.
 
-- [ ] **JNT-03**: Per-side exercises log one number per set meaning "each side". The side plank logs
+- [x] **JNT-03**: Per-side exercises log one number per set meaning "each side". The side plank logs
   seconds. Step-down height is logged in cm in the weight field and shown as cm everywhere, export
   included. Neither cm nor seconds ever enters the plate math, e1RM or PRs.
 
@@ -246,7 +246,7 @@ proposed and awaiting Ian's approval.
 | LAWN-07 | Phase 11 | Complete |
 | JNT-01 | Phase 11.1 | Complete |
 | JNT-02 | Phase 11.1 | Complete |
-| JNT-03 | Phase 11.1 | Pending |
+| JNT-03 | Phase 11.1 | Complete |
 | JNT-04 | Phase 11.1 | Pending |
 | JNT-05 | Phase 11.1 | Pending |
 | JNT-06 | Phase 11.1 | Complete |

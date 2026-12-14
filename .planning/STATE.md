@@ -5,15 +5,15 @@ milestone_name: Training accuracy, lawn & sleep
 current_phase: 11.1
 current_phase_name: joint-and-tendon-resilience-day
 status: executing
-stopped_at: Completed 11.1-01-PLAN.md
-last_updated: "2026-12-14T01:18:18.310Z"
+stopped_at: Completed 11.1-02-PLAN.md
+last_updated: "2026-12-14T01:34:00.494Z"
 last_activity: 2026-12-13
 last_activity_desc: Phase 11.1 execution started
 progress:
   total_phases: 7
   completed_phases: 3
   total_plans: 26
-  completed_plans: 19
+  completed_plans: 20
   percent: 43
 ---
 
@@ -29,11 +29,11 @@ See: .planning/PROJECT.md (updated 2026-11-11)
 ## Current Position
 
 Phase: 11.1 (joint-and-tendon-resilience-day) — EXECUTING
-Plan: 2 of 7
+Plan: 3 of 7
 Status: Ready to execute
 Last activity: 2026-12-13 — Phase 11.1 execution started
 
-Progress: [███████░░░] 73%
+Progress: [████████░░] 77%
 
 ## Performance Metrics
 
@@ -118,6 +118,7 @@ Progress: [███████░░░] 73%
 | Phase 11 P03 | 40min | 3 tasks | 3 files |
 | Phase 11 P04 | 15 min | 3 tasks | 3 files |
 | Phase 11.1 P01 | 255min | 3 tasks | 5 files |
+| Phase 11.1 P02 | 12min | 3 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -171,6 +172,9 @@ SUMMARY files under `.planning/milestones/v1.0-phases/`.
 - [Phase ?]: 11.1-01: bedtime stretches are g:'bedtime' MOBILITY rows (own on-screen section), never g:'stretch', so STRETCH_ITEMS, the /4 count and the streak are unchanged
 - [Phase ?]: 11.1-01: A1/A2/A8 shipped as planned: Dead bug and Bird dog 6-10 via overrides, Spanish squat keeps 6-10, 21 EQUIP_DEFAULTS rows; spellings final (registry ids)
 - [Phase ?]: 11.1-01: merge-golden regenerated: migration 17 seeds the 22 new PROGRAM examples on a pre-17 blob; only the migration 15 replay hash moved, parity unchanged
+- [Phase ?]: 11.1-02: exKind and exSide share one identity lookup (exAttr), registry aliases first, so a renamed or merged step-down keeps cm
+- [Phase ?]: 11.1-02: a kinded exercise gets newW null in addWeightInfo whatever its Settings type, so the prefill keeps the last height
+- [Phase ?]: 11.1-02: Joints flag order is Higher step (cm), Harder variation (sec), the loaded next weight, Small plate or harder variation (bodyweight), then the belt words on other days
 
 ### Pending Todos
 
@@ -215,8 +219,8 @@ Items acknowledged and deferred at milestone close on 2026-10-09 (`audit-open` r
 
 ## Session Continuity
 
-Last session: 2026-12-14T01:17:18.843Z
-Stopped at: Completed 11.1-01-PLAN.md
+Last session: 2026-12-14T01:34:00.470Z
+Stopped at: Completed 11.1-02-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
