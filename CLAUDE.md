@@ -124,7 +124,10 @@ finished entry or set still carries one.
 - **Schema:** bump `SCHEMA` and add an entry to `MIGRATIONS`. Migrations must be idempotent and must
   never downgrade `_schema`.
 - **Exercise kinds:** `EX_KIND` marks a step-down's `w` as centimetres and a side plank's `r` as
-  seconds, and `EX_SIDE` marks the Joints day's each-side exercises. Every reader of `w` and `r` goes
+  seconds, and `EX_SIDE` marks the Joints day's each-side exercises. Both apply on a Joints-day slot
+  only: `exKind(x, workout)` and `exSide(x, workout)` return `''` unless `workout` is the Joints day's,
+  and an extra (an abs accessory) passes no workout, so a "Side plank" logged there keeps its weight.
+  For a stored entry, pass `entryWorkout(s, e)`. Every reader of `w` and `r` goes
   through `exKind()` and `fmtSetFor()`: a kinded exercise never reaches a PR, a trophy, an e1RM or the
   plate math, and the suite names any new reader that calls `fmtSet` directly. Key a guard on
   `exKind`, never on a blank `w`, because a slot switched to Side plank can keep a hidden weight. The

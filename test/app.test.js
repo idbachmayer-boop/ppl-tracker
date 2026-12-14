@@ -13144,22 +13144,24 @@ const jnHeads = c => String(c || '').split('<span class="colhead">').slice(1).ma
   let threw = null;
   try {
     const a = jnApp();
-    const k = jnFn(a, 'exKind');
+    const k0 = jnFn(a, 'exKind'), k = k0 && (x => k0(x, JN));
     r.plain = k ? [k('Step-down'), k('  step-DOWN ')] : null;
+    /* WR-01: off a Joints-day slot there is no kind, whatever the name says. */
+    r.offDay = k0 ? [k0('Step-down'), k0('Side plank', 'PUSH 1'), k0('Side plank', ''), k0('Side plank', 'constructor'), k0('Side plank', null)] : null;
     a.DB.exercises = [{ id: 'step-down', name: 'Box step-down', aliases: ['step-down', 'box step-down'], equip: 'bodyweight', equipAt: 0 }];
     r.renamed = k ? k({ name: 'Box step-down', exId: 'step-down' }) : null;
     r.none = k ? [k('Back squat'), k(null), k(42), k('constructor'), k({ name: '__proto__' })] : null;
   } catch(e){ threw = e.message; }
-  ok('JNT-03 identity: exKind reads cm through any spelling, a renamed registry row and its aliases, and nothing for other or hostile input',
+  ok('JNT-03 identity: on a Joints-day slot exKind reads cm through any spelling, a renamed registry row and its aliases, nothing for other or hostile input, and nothing at all off the Joints day (WR-01)',
      !threw && JSON.stringify(r.plain) === '["cm","cm"]' && r.renamed === 'cm'
-       && JSON.stringify(r.none) === '["","","","",""]', { threw, r });
+       && JSON.stringify(r.none) === '["","","","",""]' && JSON.stringify(r.offDay) === '["","","","",""]', { threw, r });
 }
 {
   const r = {};
   let threw = null;
   try {
     const a = jnApp();
-    const f = jnFn(a, 'fmtSetFor');
+    const f0 = jnFn(a, 'fmtSetFor'), f = f0 && ((x, w, rr) => f0(x, w, rr, JN));
     r.cm = f ? [f('Step-down', '8', '10'), f('Step-down', '7.5', '10'), f('Step-down', '', '10')] : null;
     r.loaded = f ? f('Back squat', '135', '5') : null;
     r.plain = a.__sandbox.fmtSet('135', '5');
@@ -13319,7 +13321,7 @@ const JN_SEC_COLS = 'grid-template-columns:20px 1fr 16px 24px 24px';
     const s = a.DB.sessions.find(x => x.id === 'jr1');
     r.exh = a.__sandbox.exhRowHTML(s, s.entries[0], { isPR: () => false });
     r.skip = a.__sandbox.skipTailHTML({ name: 'Step-down', skipped: true, reason: '',
-      sets: [{ w: '8', r: '10', skipped: false }, { w: '', r: '', skipped: false }] });
+      sets: [{ w: '8', r: '10', skipped: false }, { w: '', r: '', skipped: false }] }, null, JN);
   } catch(e){ threw = e.message; }
   ok('JNT-03 readers: the badge title, the collapsed summary, the history row and the skipped line all read 8 cm×10',
      !threw && typeof r.title === 'string' && r.title.includes('(8 cm×10)') && r.collapsed
@@ -13338,7 +13340,8 @@ const JN_SEC_COLS = 'grid-template-columns:20px 1fr 16px 24px 24px';
       entries: [{ name: 'Step-down', sets: [{ w: '8', r: '15', skipped: false }] }] }));
     jnStart(away);
     const c2 = jnCard(away.viewActive(), 0);
-    r.anywhere = c2.includes('8 cm×15');
+    /* Logged on a PUSH 1 slot, so it reads as that day logged it, a weight (WR-01). */
+    r.anywhere = c2.includes('8×15') && !c2.includes('8 cm×15');
     r.suggest = c2.includes('suggest');
     const bar = jnApp();
     const id = bar.__sandbox.exEnsure('Step-down');
@@ -13351,7 +13354,7 @@ const JN_SEC_COLS = 'grid-template-columns:20px 1fr 16px 24px 24px';
   } catch(e){ threw = e.message; }
   ok('JNT-03 guards (stall): a step-down with three flat sessions shows no Stalled hint and no Deload −10% button',
      !threw && r.stallCount === true && r.stall === false, { threw, r });
-  ok('JNT-03 guards (suggest): a step-down last done on another day, outside the range, gets no suggested lb load',
+  ok('JNT-03 guards (suggest): a step-down last done on another day reads as that day logged it (8×15, WR-01) and, outside the range, gets no suggested lb load on the Joints card',
      !threw && r.anywhere === true && r.suggest === false, { threw, r });
   ok('JNT-03 guards (plates): a step-down retyped to barbell still has no plate line',
      !threw && r.isBar === true && r.plates === false, { threw, r });
@@ -13396,7 +13399,7 @@ function jnRetype(a, equip){ a.exRow(a.__sandbox.exEnsure('Step-down')).equip = 
     const real = jnApp(seed);
     const d = jnStart(real);
     r.real = { prefill: d.entries[0].sets.map(x => x.w), flag: jnFlag(jnCard(real.viewActive(), 0)) };
-    const m = jnMutApp("const noLoadKind = exKind(eq) !== '';", 'const noLoadKind = false;', seed);
+    const m = jnMutApp("const noLoadKind = exKind(eq, workout) !== '';", 'const noLoadKind = false;', seed);
     r.changed = m.changed;
     r.mutant = jnStart(m.a).entries[0].sets.map(x => x.w);
   } catch(e){ threw = e.message; }
@@ -13448,7 +13451,7 @@ function jn3Line(html, name){
   return s.slice(at, next < 0 ? s.length : next);
 }
 function jn3Open(a, s){ a.__sandbox.toggleHist(a.DB.sessions.indexOf(s)); return a.viewHistory(); }
-const JN3_PR_GUARD = "if(exKind(e) !== '') return;   // a step height or a hold time is never a load (JNT-03)";
+const JN3_PR_GUARD = "if(exKind(e, entryWorkout(s, e)) !== '') return;   // a step height or a hold time is never a load (JNT-03)";
 {
   const r = {};
   let threw = null;
@@ -13562,6 +13565,56 @@ const JN3_PR_GUARD = "if(exKind(e) !== '') return;   // a step height or a hold 
   } catch(e){ threw = e.message; }
   ok('JNT-03 mutant (exercisePRs kind guard): without it the 10 cm step-down is listed as a 10 lb PR',
      !threw && r.once === 1 && r.real === 0 && r.changed === true && r.mutant === 10, { threw, r });
+}
+/* WR-01 (11.1-REVIEW): the kinds belong to a Joints-day slot, never to the name. A "Side plank" logged as
+   the PUSH day's abs accessory, one set at bodyweight and one with 10 lb (12 reps each, inside the abs
+   range), reads as weight × reps in every reader: History, the history panel, Progress, the PRs and the
+   export. A Joints side plank held the same week still reads seconds, so the two contexts never bleed
+   into each other, and an extra stored on the Joints session itself (a backup can hold one) is still
+   an extra: weight × reps. */
+function wr01Seed(a){
+  const set = (w, r) => ({ w, r, skipped: false });
+  a.DB.sessions.push({ id: 'wr1-abs', workout: 'PUSH 1', date: dayOff(-3), endedAt: 101, extras: { abs: { name: 'Side plank', sets: [set('', '12'), set('10', '12')] } },
+    entries: [{ name: 'Barbell bench', sets: [set('135', '8')] }] });
+  const slots = a.PROGRAM[JN].slots, at = slots.findIndex(s => s.examples.includes('Side plank'));
+  const entries = slots.slice(0, at).map(s => ({ name: s.examples[0], sets: [] }));
+  entries.push({ name: 'Side plank', sets: [set('25', '45')] });
+  const jn = jnSession('wr1-jn', -2, entries);
+  jn.extras = { abs: { name: 'Side plank', sets: [set('15', '12')] } };
+  a.DB.sessions.push(jn);
+  a.__sandbox.sortSessions();
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp(wr01Seed);
+    const key = a.exKey('Side plank');
+    const abs = a.DB.sessions.find(s => s.id === 'wr1-abs'), jn = a.DB.sessions.find(s => s.id === 'wr1-jn');
+    const h = jn3Open(a, abs);
+    r.history = (h.match(/Side plank<\/strong> — ([^<]*)/) || [])[1];
+    const hj = jn3Open(a, jn);
+    r.historyJn = (hj.match(/<strong>Side plank<\/strong> — ([^<]*)/) || [])[1];
+    r.historyJnExtra = (hj.match(/ — Side plank<\/strong> — ([^<]*)/) || [])[1];
+    r.panel = a.__sandbox.exhRowHTML(abs, abs.extras.abs, { isPR: () => false });
+    r.panelJn = a.__sandbox.exhRowHTML(jn, jn.entries[jn.entries.length - 1], { isPR: () => false });
+    r.export = a.sessionRows(abs).filter(x => x.exercise === 'Side plank').map(x => [x.weight, x.reps]);
+    r.exportJn = a.sessionRows(jn).filter(x => x.exercise === 'Side plank').map(x => [x.weight, x.reps]);
+    r.loaded = a.__sandbox.exercisesWithData().includes(key);
+    r.series = a.__sandbox.exerciseSeries(key).map(p => p.date);
+    const pr = a.exercisePRs().find(p => p.id === key);
+    r.pr = pr ? [pr.v, pr.r] : null;
+    r.recent = a.__sandbox.exerciseHistory(key).map(x => x.setsStr);
+    r.secKeys = a.__sandbox.secondsKeys().has(key);
+  } catch(e){ threw = e.message; }
+  ok('WR-01 abs side plank: History (with the trophy on the 10 lb set), the history panel, the export, Progress and the PRs all read the abs Side plank as weight × reps (12, 10×12), an extra stored on a Joints session reads 15×12 and takes the PR, and the Joints side plank the same week still reads 45 s',
+     !threw && r.history === '12, 10×12 🏆' && r.panel.includes('12, 10×12')
+     && canon(r.export) === canon([['', '12'], ['10', '12']])
+     && r.loaded === true && canon(r.series) === canon([dayOff(-3), dayOff(-2)]) && canon(r.pr) === canon([15, '12'])
+     && canon(r.recent) === canon(['45 s', '15×12', '12, 10×12'])
+     && /^45 s/.test(String(r.historyJn)) && r.historyJnExtra === '15×12 🏆' && r.panelJn.includes('45 s')
+     && canon(r.exportJn) === canon([['', '45 s each side'], ['15', '12']])
+     && r.secKeys === true, { threw, r });
 }
 /* Progress: a Joints session with a step-down, a side plank and the loaded Pallof press. The 45 s hold
    carries a hidden weight of 25, the one a weight typed on Dead bug leaves behind when the slot is

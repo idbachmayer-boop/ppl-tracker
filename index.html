@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-GBNNzW7ajoMdZ9FUvx7/28zicFynFotU/Hkvzv1rxDI=' https://www.gstatic.com/firebasejs/10.14.1/ https://apis.google.com/js/api.js https://apis.google.com/_/scs/abc-static/; connect-src https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://api.open-meteo.com https://geocoding-api.open-meteo.com; frame-src https://ppl-tracker-a1d87.firebaseapp.com/__/auth/; img-src 'self' data:; style-src 'self' 'unsafe-inline'; manifest-src blob:; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-FAvcAeDbl9ufmjxMHc5hfdW14fKYezAg1QO32riEOhs=' https://www.gstatic.com/firebasejs/10.14.1/ https://apis.google.com/js/api.js https://apis.google.com/_/scs/abc-static/; connect-src https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://api.open-meteo.com https://geocoding-api.open-meteo.com; frame-src https://ppl-tracker-a1d87.firebaseapp.com/__/auth/; img-src 'self' data:; style-src 'self' 'unsafe-inline'; manifest-src blob:; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1114,7 +1114,7 @@ function lastAnywhere(exName){
     const s=ls[i];
     if(s.skipped) continue;
     const hits = sessionExercises(s).filter(e=> exKey(e)===exKey(exName) && !e.deload && Array.isArray(e.sets) && e.sets.some(x=>!x.skipped && x.r!==''));
-    if(hits.length) return {entry:hits[hits.length-1], date:s.date, workout:s.workout};
+    if(hits.length){ const e = hits[hits.length-1]; return {entry:e, date:s.date, workout:s.workout, kindWorkout:entryWorkout(s, e)}; }
   }
   return null;
 }
@@ -1216,20 +1216,26 @@ function exAttr(map, x){
   }
   return '';
 }
-/* 'cm', 'sec' or '' for a name, an entry or an exercise key. */
-function exKind(x){ return exAttr(EX_KIND, x); }
-/* 'leg', 'side' or '', and always '' off the Joints day: the abs Dead bug keeps plain reps. */
-function exSide(x, workout){
-  if(typeof workout !== 'string' || !Object.prototype.hasOwnProperty.call(PROGRAM, workout)) return '';
-  const p = PROGRAM[workout];
-  if(!p || p.group !== 'joints') return '';
-  return exAttr(EX_SIDE, x);
+/* True only for an own PROGRAM key of the Joints group: the one context the kinds and sides apply in. */
+function isJointsWorkout(workout){
+  return typeof workout === 'string' && Object.prototype.hasOwnProperty.call(PROGRAM, workout) && !!PROGRAM[workout] && PROGRAM[workout].group === 'joints';
 }
+/* 'cm', 'sec' or '' for a name, an entry or an exercise key, and always '' outside a Joints-day slot
+   (11.1-REVIEW WR-01). `workout` is the workout whose slot the entry fills: an abs accessory or any other
+   extra passes none, so a "Side plank" logged there keeps the weight Ian typed in History, Progress, PRs
+   and the export. */
+function exKind(x, workout){ return isJointsWorkout(workout) ? exAttr(EX_KIND, x) : ''; }
+/* 'leg', 'side' or '', and always '' off the Joints day: the abs Dead bug keeps plain reps. */
+function exSide(x, workout){ return isJointsWorkout(workout) ? exAttr(EX_SIDE, x) : ''; }
+/* The workout an entry of a stored session is kinded under: the session's own workout for one of its
+   main entries, '' for an extra (WR-01). */
+function entryWorkout(s, e){ return s && Array.isArray(s.entries) && s.entries.indexOf(e) >= 0 ? s.workout : ''; }
 function sideLabel(side){ return side === 'leg' ? 'each leg' : side === 'side' ? 'each side' : ''; }
-/* A set formatted for its exercise: a step height '8 cm×10', a hold '30 s', anything else as the plain
-   formatter above writes it. Plain text under the same contract: every HTML sink escapes it. */
-function fmtSetFor(x, w, r){
-  const kind = exKind(x);
+/* A set formatted for its exercise in its context: a step height '8 cm×10' or a hold '30 s' on a
+   Joints-day slot, anything else as the plain formatter above writes it. Plain text under the same
+   contract: every HTML sink escapes it. */
+function fmtSetFor(x, w, r, workout){
+  const kind = exKind(x, workout);
   if(kind === 'sec') return `${r} s`;
   if(kind === 'cm' && w !== '' && w != null) return `${w} cm×${r}`;
   return fmtSet(w, r);
@@ -1321,10 +1327,10 @@ function cardTopWeight(sets){
 }
 /* The card's equipment tag (D-05): "dumbbell · +2.5", "barbell · +5", or "bodyweight" with no step.
    Built only from EQUIP_LABEL and the numeric step, so a hostile stored type reads as the guess. */
-function equipTagText(name, w){
+function equipTagText(name, w, workout){
   /* A step height or a hold time has no equipment step (JNT-03). updPlates rewrites this tag on every
      weight keystroke, so the kind is decided here, never only at render. */
-  const tagKind = exKind(name);
+  const tagKind = exKind(name, workout);
   if(tagKind === 'cm') return 'step height · cm';
   if(tagKind === 'sec') return 'timed hold · seconds';
   const t = equipOf(name), s = weightStep(name, w);
@@ -1348,7 +1354,7 @@ function equipPickerHTML(id, name){
 function updPlates(i){
   const entry = DB.draft.entries[i];   // the entry, not its name: the type follows its exId (WR-05)
   const tag = document.getElementById(`equip-tag-${i}`);
-  if(tag) tag.textContent = equipTagText(entry, cardTopWeight(entry.sets));
+  if(tag) tag.textContent = equipTagText(entry, cardTopWeight(entry.sets), DB.draft.workout);
   const el=document.getElementById(`plates-${i}`); if(!el) return;
   const bar=barWeight(entry); if(bar==null){ el.innerHTML=''; return; }
   const ws=entry.sets.filter(s=>!s.skipped && s.w!=='' && +s.w>0).map(s=>+s.w);
@@ -1463,7 +1469,7 @@ function addWeightInfo(workout, slotIndex, name, who){
   const floor = loadFloor(eq, v.lastW);
   /* A step height or a hold time is never a load (JNT-03): no next number, whatever type Settings gives
      the exercise, so the prefill keeps the last height and the card names the Joints progression. */
-  const noLoadKind = exKind(eq) !== '';
+  const noLoadKind = exKind(eq, workout) !== '';
   return { allTop:v.allTop, lastW:v.lastW, newW: (noLoadKind || step == null) ? null : floor + ladderStep(eq, floor), hasLoad:v.hasLoad };
 }
 /* Per-set "beat last time" badge: ✓ beat, = tied, '' under (compared at the matched weight). */
@@ -1502,11 +1508,11 @@ function setStatus(i,k){
                   : range==='under' ? ` (still under the ${rng.lo}${rng.hi!==rng.lo?'–'+rng.hi:''} target)` : '';
   const tgt=targetSet(i,k), [glyph,cls]=badgeState(st, tgt);
   if(glyph){
-    const was = tgt ? fmtSetFor(DB.draft.entries[i], tgt.w, tgt.r) : '';
+    const was = tgt ? fmtSetFor(DB.draft.entries[i], tgt.w, tgt.r, DB.draft.workout) : '';
     return [glyph, range || cls, (cls==='beat'?'Beat last time':'Matched last time') + (was?` (${was})`:'') + rangeNote];
   }
   if(range==='over') return ['↑','over','Over the target rep range'];
-  if(range==='under') return ['↓','under','Under the target rep range'+(tgt?` — last time ${fmtSetFor(DB.draft.entries[i], tgt.w, tgt.r)}`:'')];
+  if(range==='under') return ['↓','under','Under the target rep range'+(tgt?` — last time ${fmtSetFor(DB.draft.entries[i], tgt.w, tgt.r, DB.draft.workout)}`:'')];
   return ['','',''];
 }
 function updTargetBadge(i,k){
@@ -1717,13 +1723,13 @@ function exSuggest(name){
 function exercisesWithData(){
   const set=new Set();
   /* A step height or a hold time is never a load, so cm and seconds exercises chart as reps instead (JNT-03). */
-  liveSessions().forEach(s=>{ if(s.skipped) return; sessionExercises(s).forEach(e=>{ if(exKind(e) !== '') return; if(e.sets.some(x=>!x.skipped && e1rm(x.w,x.r)>0)) set.add(exKey(e)); }); });
+  liveSessions().forEach(s=>{ if(s.skipped) return; sessionExercises(s).forEach(e=>{ if(exKind(e, entryWorkout(s, e)) !== '') return; if(e.sets.some(x=>!x.skipped && e1rm(x.w,x.r)>0)) set.add(exKey(e)); }); });
   return [...set].sort((a,b)=>exLabel(a).localeCompare(exLabel(b)));
 }
 function exerciseSeries(key){
   const out=[];
   liveSessions().forEach(s=>{ if(s.skipped) return; let best=0;
-    sessionExercises(s).forEach(e=>{ if(exKey(e)!==key || exKind(e) !== '') return; e.sets.forEach(x=>{ if(!x.skipped){ const v=e1rm(x.w,x.r); if(v>best) best=v; } }); });
+    sessionExercises(s).forEach(e=>{ if(exKey(e)!==key || exKind(e, entryWorkout(s, e)) !== '') return; e.sets.forEach(x=>{ if(!x.skipped){ const v=e1rm(x.w,x.r); if(v>best) best=v; } }); });
     if(best>0) out.push({date:s.date, value:best}); });
   return out;
 }
@@ -1752,7 +1758,7 @@ const prEligible = (rng, x) => !rng || (+x.r >= rng.lo && +x.r <= rng.hi);
 function exercisePRs(){
   const map={};
   liveSessions().forEach(s=>{ if(s.skipped) return; const rngs=sessionRanges(s); sessionExercises(s).forEach(e=>{
-    if(exKind(e) !== '') return;   // a step height or a hold time is never a load (JNT-03)
+    if(exKind(e, entryWorkout(s, e)) !== '') return;   // a step height or a hold time is never a load (JNT-03)
     const rng=rngs.get(e);
     const key = exKey(e);
     e.sets.forEach(x=>{ if(x.skipped || x.r==='' || !prEligible(rng,x)) return; const v=setLoad(x); if(v>0 && (!map[key] || v>map[key].v)) map[key]={v, w:x.w, r:x.r, date:s.date}; }); }); });
@@ -1768,7 +1774,7 @@ function prSetIndex(){
   liveSessions().forEach(s=>{ if(s.skipped) return;
     const marks=new Set(), rngs=sessionRanges(s);
     sessionExercises(s).forEach(e=>{
-      if(exKind(e) !== '') return;   // the same exercise-level skip as exercisePRs, so the two never disagree
+      if(exKind(e, entryWorkout(s, e)) !== '') return;   // the same exercise-level skip as exercisePRs, so the two never disagree
       let topV=0, topK=-1; const rng=rngs.get(e);
       e.sets.forEach((x,k)=>{
         if(x.skipped || x.r==='' || !prEligible(rng,x)) return;   // same gate as exercisePRs — these two must never disagree
@@ -1794,9 +1800,15 @@ function prSetIndex(){
 function bwExercisesWithData(){
   const loaded=new Set(exercisesWithData()), set=new Set();
   liveSessions().forEach(s=>{ if(s.skipped) return; sessionExercises(s).forEach(e=>{ if(loaded.has(exKey(e))) return;
-    const kinded = exKind(e) !== '';
+    const kinded = exKind(e, entryWorkout(s, e)) !== '';
     if(e.sets.some(x=>!x.skipped && x.r!=='' && (kinded || x.w===''||+x.w===0))) set.add(exKey(e)); }); });
   return [...set].sort((a,b)=>exLabel(a).localeCompare(exLabel(b)));
+}
+/* The exercises whose reps-list view reads seconds: any held on a Joints-day slot (WR-01). */
+function secondsKeys(){
+  const set = new Set();
+  liveSessions().forEach(s=>{ if(s.skipped || !Array.isArray(s.entries)) return; s.entries.forEach(e=>{ if(e && exKind(e, s.workout) === 'sec') set.add(exKey(e)); }); });
+  return set;
 }
 function bwSeries(key){
   const out=[];
@@ -2170,10 +2182,10 @@ function previewRows(name){
     const exName = ref ? ref.entry.name : s.examples[0];
     const rng = effRange(s, exName);
     const real = ref ? ref.entry.sets.filter(x=>!x.skipped && x.r!=='') : [];
-    const lastStr = real.length ? real.map(x=>fmtSetFor(ref ? ref.entry : exName, x.w, x.r)).join(', ') : '';
+    const lastStr = real.length ? real.map(x=>fmtSetFor(ref ? ref.entry : exName, x.w, x.r, name)).join(', ') : '';
     /* The Joints units (JNT-01, JNT-03): a hold reads ' s', a per-side station '/leg' or '/side', and the
        optional throw says it starts off. exSide is '' on every other day, so they read as before. */
-    const kind = exKind(exName), side = exSide(exName, name);
+    const kind = exKind(exName, name), side = exSide(exName, name);
     return `<div style="padding:8px 0;border-top:1px solid var(--border-3)">
       <div class="row" style="gap:10px;align-items:flex-start">
         <div style="min-width:0">
@@ -2296,13 +2308,13 @@ function viewActive(){
     if(entry && s.optional === true && entry._off === true) return `<div class="ex-card"><div class="ex-accent ${barClass(g)}"></div><div class="ex-body"><div class="skip-note" style="margin:0"><span>${ph('pause','lead')}<strong>${esc(s.offLabel || entry.name)}</strong> · off by default</span><button data-action="addOptionalSlot" data-i="${esc(i)}" title="${esc(s.offTitle || '')}">Add it</button></div></div></div>`;
     /* A skipped exercise is one quiet line with Undo (D-11). It is checked before the collapsed branch
        and ignores collapsedEx without clearing it, so Undo brings the card back as it was. */
-    if(entry && entry.skipped === true) return `<div class="ex-card"><div class="ex-accent ${barClass(g)}"></div><div class="ex-body"><div class="skip-note" style="margin:0"><span>${ph('skip-forward','lead')}<strong>${esc(entry.name)}</strong> · ${skipTailHTML(entry)}</span><button data-action="unskipExercise" data-i="${esc(i)}">Undo</button></div></div></div>`;
+    if(entry && entry.skipped === true) return `<div class="ex-card"><div class="ex-accent ${barClass(g)}"></div><div class="ex-body"><div class="skip-note" style="margin:0"><span>${ph('skip-forward','lead')}<strong>${esc(entry.name)}</strong> · ${skipTailHTML(entry, null, name)}</span><button data-action="unskipExercise" data-i="${esc(i)}">Undo</button></div></div></div>`;
     /* What this exercise's numbers mean (JNT-03): a step height in cm, a hold in seconds, or a load; and
        whether it is logged each leg or each side. Both follow the selected exercise, not the slot. */
-    const kind = exKind(entry), side = exSide(entry, name), sideTxt = sideLabel(side);
+    const kind = exKind(entry, name), side = exSide(entry, name), sideTxt = sideLabel(side);
     if(collapsedEx.has(i)){ // collapsed to a one-line summary to cut scrolling
       const done = entry.sets.filter(x=>!x.skipped && x.r!=='');
-      const summary = done.length ? done.map(x=>fmtSetFor(entry, x.w, x.r)).join(', ') : 'no sets yet';
+      const summary = done.length ? done.map(x=>fmtSetFor(entry, x.w, x.r, name)).join(', ') : 'no sets yet';
       return `<div class="ex-card"><div class="ex-accent ${barClass(g)}"></div>
         <button class="ex-body tap" style="padding:11px 14px;cursor:pointer" data-action="toggleExCollapse" data-i="${esc(i)}">
           <span class="row"><span style="display:block;min-width:0"><span style="font-weight:700;font-size:14px">${esc(entry.name)}</span> <span class="muted" style="font-size:12px">${done.length?'✓ ':''}${esc(summary)}</span></span><span class="muted" style="white-space:nowrap">▾ expand</span></span>
@@ -2318,7 +2330,7 @@ function viewActive(){
     const real = ref ? ref.entry.sets.filter(x=>!x.skipped && x.r!=='') : [];
     let lastLine = `<span class="muted">No previous data — set your baseline.</span>`, flag='', noteHint='';
     if(ref){
-      lastLine = `Last time (${fmtDate(ref.date)}): <strong>${esc(real.map(x=> fmtSetFor(ref.entry, x.w, x.r)).join(',  '))||'—'}</strong>`;
+      lastLine = `Last time (${fmtDate(ref.date)}): <strong>${esc(real.map(x=> fmtSetFor(ref.entry, x.w, x.r, name)).join(',  '))||'—'}</strong>`;
       const aw = addWeightInfo(name, i, entry.name, entry);
       /* Bodyweight (weight 0 or blank) at the top has no next number to suggest (PROG-05, D-08). A step
          height or a hold time is never a load, and the Joints day progresses a bodyweight row by a small
@@ -2333,7 +2345,7 @@ function viewActive(){
       if(ref.entry.note) noteHint = `<div class="last-note">📝 Last note: ${esc(ref.entry.note)}</div>`;
     } else if(alt){
       const altReal = alt.entry.sets.filter(x=>!x.skipped && x.r!=='');
-      lastLine = `Last time (${fmtDate(alt.date)} · ${esc(alt.workout)}): <strong>${esc(altReal.map(x=> fmtSetFor(alt.entry, x.w, x.r)).join(',  '))||'—'}</strong>`;
+      lastLine = `Last time (${fmtDate(alt.date)} · ${esc(alt.workout)}): <strong>${esc(altReal.map(x=> fmtSetFor(alt.entry, x.w, x.r, alt.kindWorkout)).join(',  '))||'—'}</strong>`;
       /* Only translate when those reps sit outside this slot's range — that's the case where the
          old load doesn't transfer. Same-range history speaks for itself. Display only, never
          pre-filled: a suggestion shouldn't quietly become a logged number. */
@@ -2395,7 +2407,7 @@ function viewActive(){
         <select data-action="pickEx" data-i="${esc(i)}">${opts}</select>
         ${equipAsk.has(exKey(entry))
           ? equipPickerHTML(exKey(entry), entry.name)
-          : `<div class="ex-meta" id="equip-tag-${i}" style="margin-top:4px">${esc(equipTagText(entry, cardTopWeight(entry.sets)))}</div>`}
+          : `<div class="ex-meta" id="equip-tag-${i}" style="margin-top:4px">${esc(equipTagText(entry, cardTopWeight(entry.sets), name))}</div>`}
         ${lastEl}
         ${open ? exhPanelHTML(i, entry) : ''}
         ${noteHint}
@@ -2723,10 +2735,10 @@ function unskipExercise(i){
    `· rest skipped[: reason]`. One source for the skipped card, the history line and the history panel,
    so the three cannot drift. Every value goes through esc() into a text node. `prAt(k)`, when given,
    marks the set at original index k with the trophy, the viewHistory rule. */
-function skipTailHTML(e, prAt){
+function skipTailHTML(e, prAt, workout){
   const all = e && Array.isArray(e.sets) ? e.sets : [];
   const done = all.map((x,k)=>({x,k})).filter(({x})=> x && !x.skipped && x.r!=='');
-  const sets = done.map(({x,k})=> esc(fmtSetFor(e, x.w, x.r)) + (prAt && prAt(k) ? ' 🏆' : '')).join(', ');
+  const sets = done.map(({x,k})=> esc(fmtSetFor(e, x.w, x.r, workout)) + (prAt && prAt(k) ? ' 🏆' : '')).join(', ');
   const why = e && e.reason ? ': <em>'+esc(e.reason)+'</em>' : '';
   return done.length ? `${sets} · rest skipped${why}` : `skipped${why}`;
 }
@@ -2747,13 +2759,13 @@ function skipNoteHTML(att){
 function exhRowHTML(s, e, prIdx){
   const prAt = k => prIdx.isPR(s, e, k);
   let body;
-  if(e.skipped === true) body = skipTailHTML(e, prAt);
+  if(e.skipped === true) body = skipTailHTML(e, prAt, entryWorkout(s, e));
   else {
     const parts = [];
     (Array.isArray(e.sets) ? e.sets : []).forEach((x,k)=>{
       if(!x || typeof x !== 'object') return;
       if(x.skipped) parts.push(x.reason ? '<em>skip: ' + esc(x.reason) + '</em>' : '<em>skip</em>');
-      else if(x.r !== '' && x.r != null) parts.push(esc(fmtSetFor(e, x.w, x.r)) + (prAt(k) ? ' 🏆' : ''));
+      else if(x.r !== '' && x.r != null) parts.push(esc(fmtSetFor(e, x.w, x.r, entryWorkout(s, e))) + (prAt(k) ? ' 🏆' : ''));
     });
     body = parts.length ? parts.join(', ') : 'no sets logged';
   }
@@ -2910,7 +2922,7 @@ function finishWorkout(){
   let prs=[];
   if(!hist){
     const rngs=sessionRanges(sess);
-    sessionExercises(sess).forEach(e=>{ if(exKind(e) !== '') return; let best=0; const rng=rngs.get(e);   // cm and seconds never toast a PR
+    sessionExercises(sess).forEach(e=>{ if(exKind(e, entryWorkout(sess, e)) !== '') return; let best=0; const rng=rngs.get(e);   // cm and seconds never toast a PR
       e.sets.forEach(z=>{ if(!z.skipped && z.r!=='' && prEligible(rng,z)){ const v=setLoad(z); if(v>best) best=v; } });
       if(best>0 && best>(prior[e.name]||0)) prs.push({name:e.name, v:best, prev:prior[e.name]||0}); });
     if(prs.length) sess.prs = prs.map(p=>p.name);
@@ -3086,7 +3098,7 @@ function viewHistory(){
       right = `<span class="muted">${s.durationMin?esc(String(s.durationMin))+' min · ':''}${e_count(s)} sets ${ph(open?'caret-up':'caret-down')}</span>`;
       if(open){
         /* 🏆 sits on the set that actually set the record, so you can see which one it was. */
-        const setsOf = e => e.sets.map((x,k)=> x.skipped ? '<em>skip</em>' : esc(fmtSetFor(e, x.w, x.r)) + (prIdx.isPR(s, e, k) ? ' 🏆' : '')).join(', ');
+        const setsOf = e => e.sets.map((x,k)=> x.skipped ? '<em>skip</em>' : esc(fmtSetFor(e, x.w, x.r, entryWorkout(s, e))) + (prIdx.isPR(s, e, k) ? ' 🏆' : '')).join(', ');
         /* A Joints-day main entry logged each side says so after its sets, before any deload or note. Built
            only from sideLabel's two fixed strings; extras never get it (the abs Dead bug keeps plain reps). */
         const sideOf = e => { const lbl = sideLabel(exSide(e, s.workout)); return lbl ? ` <span class="muted">· ${lbl}</span>` : ''; };
@@ -3094,7 +3106,7 @@ function viewHistory(){
           /* A skipped exercise reads as skipped, with its reason, through the same text as the card (D-15).
              Only the boolean `true` counts; anything else keeps the ordinary line below. */
           if(e && e.skipped === true)
-            return `<strong>${esc(e.name)}</strong> — <span class="muted">${skipTailHTML(e, k => prIdx.isPR(s, e, k))}</span>${e.deload?' <em>(deload)</em>':''}${e.note?` <span class="muted">· ${esc(e.note)}</span>`:''}`;
+            return `<strong>${esc(e.name)}</strong> — <span class="muted">${skipTailHTML(e, k => prIdx.isPR(s, e, k), entryWorkout(s, e))}</span>${e.deload?' <em>(deload)</em>':''}${e.note?` <span class="muted">· ${esc(e.note)}</span>`:''}`;
           const setStr = setsOf(e);
           return `<strong>${esc(e.name)}</strong> — ${setStr||'—'}${setStr?sideOf(e):''}${e.deload?' <em>(deload)</em>':''}${e.note?` <span class="muted">· ${esc(e.note)}</span>`:''}`;
         });
@@ -3275,7 +3287,7 @@ function exerciseHistory(key){
       if(exKey(e)!==key) return;
       const worked=e.sets.filter(x=>!x.skipped && x.r!==''); if(!worked.length) return;
       let best=0, reps=0; worked.forEach(x=>{ const v=e1rm(x.w,x.r); if(v>best) best=v; reps+=+x.r; });
-      out.push({ date:s.date, setsStr:worked.map(x=>fmtSetFor(e, x.w, x.r)).join(', '), best:Math.round(best), reps, deload:!!e.deload, note:e.note||'' });
+      out.push({ date:s.date, setsStr:worked.map(x=>fmtSetFor(e, x.w, x.r, entryWorkout(s, e))).join(', '), best:Math.round(best), reps, deload:!!e.deload, note:e.note||'' });
     });
   }
   return out;
@@ -3307,8 +3319,10 @@ function viewStrength(sub){
   if(!all.length) return `${back}<h1>Progress</h1><p class="subtitle">Strength over time</p>${sub}<div class="empty">Log a few workouts and your per-exercise trend shows up here.</div>`;
   if(!selectedExercise || !all.includes(selectedExercise)) selectedExercise=all[0];
   const isReps = bwEx.includes(selectedExercise);
-  /* A side plank's reps are seconds, so its reps-list view says seconds throughout (JNT-03). */
-  const isSec = isReps && exKind(selectedExercise) === 'sec';
+  /* A side plank's reps are seconds when it was held on a Joints-day slot, so its reps-list view says
+     seconds throughout (JNT-03, WR-01). */
+  const secKeys = secondsKeys();
+  const isSec = isReps && secKeys.has(selectedExercise);
   const series = isReps ? bwSeries(selectedExercise) : exerciseSeries(selectedExercise);
   const first=series[0], best = series.length ? Math.max(...series.map(s=>s.value)) : 0;
   let delta='';
@@ -3316,7 +3330,7 @@ function viewStrength(sub){
   /* The <option> VALUE is the identity, the text is the label — so correcting a name never changes
      which series is selected. */
   const opts = loadEx.map(m=>`<option value="${esc(m)}" ${m===selectedExercise?'selected':''}>${esc(exLabel(m))}</option>`).join('')
-    + bwEx.map(m=>`<option value="${esc(m)}" ${m===selectedExercise?'selected':''}>${esc(exLabel(m))} (${exKind(m)==='sec'?'seconds':'reps'})</option>`).join('');
+    + bwEx.map(m=>`<option value="${esc(m)}" ${m===selectedExercise?'selected':''}>${esc(exLabel(m))} (${secKeys.has(m)?'seconds':'reps'})</option>`).join('');
   /* PRs are heaviest-load-ever now, so show the bar weight and what you hit it for, not an e1RM. */
   const prs = exercisePRs().slice(0,12).map((p,i)=>`<button class="hist-item tap" style="cursor:pointer" data-action="selectPR" data-i="${esc(i)}"><span>${p.id===selectedExercise?ph('caret-right','lead'):''}${esc(p.name)}</span><span><strong>${p.v} ${DB.unit}</strong> <span class="muted">× ${esc(String(p.r))} · ${fmtDate(p.date)}</span></span></button>`).join('');
   const hist = exerciseHistory(selectedExercise).slice(0,15);
@@ -5194,7 +5208,7 @@ function sessionRows(s){
        holds, since a slot switched from a weighted exercise can leave one behind. Blank and skipped values
        pass through, extras keep their stored cells, and the weight header keeps (lb): the cm cell names
        its own unit. exSide is '' off the Joints day, so the abs Dead bug keeps plain reps. */
-    const kind = main ? exKind(item) : '', side = main ? sideLabel(exSide(item, s.workout)) : '';
+    const kind = main ? exKind(item, s.workout) : '', side = main ? sideLabel(exSide(item, s.workout)) : '';
     /* Guard each set, not just the item: a hand-edited backup can put null or a
        non-object inside sets, and an unguarded set.w threw out of buildMarkdownExport
        and took every other collection's section down with it (02-REVIEW WR-01,
