@@ -13284,6 +13284,124 @@ const JN_SEC_COLS = 'grid-template-columns:20px 1fr 16px 24px 24px';
   ok('JNT-03 scope: the side label applies on the Joints day only, so the abs Dead bug keeps plain reps',
      !threw && JSON.stringify(r) === '["","side","leg","","","each leg","each side",""]', { threw, r });
 }
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp(b => jnHist(b, 'jr1', -3, 0, 'Step-down', [[8, 10], [8, 10]]));
+    const d = jnStart(a);
+    d.entries[0].sets[0].w = '8';
+    d.entries[0].sets[0].r = '10';
+    r.title = a.setStatus(0, 0)[2];
+    a.__sandbox.toggleExCollapse(0);
+    const col = String(a.viewActive()).split('<div class="ex-card">')
+      .find(c => c.includes('data-action="toggleExCollapse" data-i="0"') && c.includes('▾ expand')) || '';
+    r.collapsed = col.includes('✓ 8 cm×10');
+    const s = a.DB.sessions.find(x => x.id === 'jr1');
+    r.exh = a.__sandbox.exhRowHTML(s, s.entries[0], { isPR: () => false });
+    r.skip = a.__sandbox.skipTailHTML({ name: 'Step-down', skipped: true, reason: '',
+      sets: [{ w: '8', r: '10', skipped: false }, { w: '', r: '', skipped: false }] });
+  } catch(e){ threw = e.message; }
+  ok('JNT-03 readers: the badge title, the collapsed summary, the history row and the skipped line all read 8 cm×10',
+     !threw && typeof r.title === 'string' && r.title.includes('(8 cm×10)') && r.collapsed
+       && r.exh.includes('8 cm×10, 8 cm×10') && r.skip.includes('8 cm×10 · rest skipped'), { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const stalled = jnApp(b => [-12, -9, -6, -3].forEach((n, k) => jnHist(b, 'jg' + k, n, 0, 'Step-down', [[8, 9], [8, 9]])));
+    jnStart(stalled);
+    r.stallCount = stalled.__sandbox.isStalledSlot('Step-down', JN, 0);
+    const c1 = jnCard(stalled.viewActive(), 0);
+    r.stall = c1.includes('Stalled') || c1.includes('Deload');
+    const away = jnApp(b => b.DB.sessions.push({ id: 'jg9', workout: 'PUSH 1', date: dayOff(-1), endedAt: 109, extras: {},
+      entries: [{ name: 'Step-down', sets: [{ w: '8', r: '15', skipped: false }] }] }));
+    jnStart(away);
+    const c2 = jnCard(away.viewActive(), 0);
+    r.anywhere = c2.includes('8 cm×15');
+    r.suggest = c2.includes('suggest');
+    const bar = jnApp();
+    const id = bar.__sandbox.exEnsure('Step-down');
+    bar.exRow(id).equip = 'barbell';
+    const d = jnStart(bar);
+    d.entries[0].sets[0].w = '10';
+    r.isBar = bar.isBarbell(d.entries[0]);
+    const c3 = jnCard(bar.viewActive(), 0);
+    r.plates = c3.includes('plates-0') || c3.includes('Per side');
+  } catch(e){ threw = e.message; }
+  ok('JNT-03 guards (stall): a step-down with three flat sessions shows no Stalled hint and no Deload −10% button',
+     !threw && r.stallCount === true && r.stall === false, { threw, r });
+  ok('JNT-03 guards (suggest): a step-down last done on another day, outside the range, gets no suggested lb load',
+     !threw && r.anywhere === true && r.suggest === false, { threw, r });
+  ok('JNT-03 guards (plates): a step-down retyped to barbell still has no plate line',
+     !threw && r.isBar === true && r.plates === false, { threw, r });
+}
+{
+  let c = '', threw = null;
+  try {
+    const a = jnApp(b => jnHist(b, 'jx1', -3, 0, 'Step-down', [['<img src=x>', 10]]));
+    jnStart(a);
+    c = jnCard(a.viewActive(), 0);
+  } catch(e){ threw = e.message; }
+  ok('JNT-03 hostile: a stored height holding markup renders escaped in cm and never as a raw tag',
+     !threw && c.includes('&lt;img src=x&gt; cm×10') && !c.includes('<img'), { threw, at: c.indexOf('img') });
+}
+{
+  let callers = null, threw = null;
+  try {
+    const a = loadApp(APP_PATH);
+    callers = Object.keys(a.__sandbox).filter(k => {
+      const f = a.__sandbox[k];
+      if(typeof f !== 'function' || k === 'fmtSet' || k === 'fmtSetFor') return false;
+      return /\bfmtSet\(/.test(f2StripJs(Function.prototype.toString.call(f)));
+    }).sort();
+  } catch(e){ threw = e.message; }
+  ok('JNT-03 sweep: only exerciseHistory, previewRows and viewHistory still call the plain set formatter (plan 03 converts them)',
+     !threw && JSON.stringify(callers) === '["exerciseHistory","previewRows","viewHistory"]', { threw, callers });
+}
+/* The two guards Ian cannot see fail, each mutated in one app instance through the harness transform. */
+function jnMutApp(find, replace, seed){
+  const m = jnMutant(find, replace);
+  m.a.DB = populatedDB(m.a);
+  m.a.DB.routineMode = '4day';
+  if(seed) seed(m.a);
+  return m;
+}
+function jnRetype(a, equip){ a.exRow(a.__sandbox.exEnsure('Step-down')).equip = equip; }
+{
+  const r = {};
+  let threw = null;
+  try {
+    const seed = b => { jnHist(b, 'jm1', -3, 0, 'Step-down', [[10, 10], [10, 10]]); jnRetype(b, 'machine'); };
+    const real = jnApp(seed);
+    const d = jnStart(real);
+    r.real = { prefill: d.entries[0].sets.map(x => x.w), flag: jnFlag(jnCard(real.viewActive(), 0)) };
+    const m = jnMutApp("const noLoadKind = exKind(eq) !== '';", 'const noLoadKind = false;', seed);
+    r.changed = m.changed;
+    r.mutant = jnStart(m.a).entries[0].sets.map(x => x.w);
+  } catch(e){ threw = e.message; }
+  ok('JNT-03 mutant (addWeightInfo guard): a step-down retyped to machine keeps its 10 cm height, and without the guard it jumps to 15',
+     !threw && JSON.stringify(r.real.prefill) === '["10","10"]' && r.real.flag === '⬆ Higher step'
+       && r.changed === true && JSON.stringify(r.mutant) === '["15","15"]', { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const type = a => {
+      jnStart(a);
+      fireAction(a, 'input', fakeEl({ action: 'setWeight', i: '0', k: '0' }, { value: '10' }));
+      return a.__sandbox.document.getElementById('equip-tag-0').textContent;
+    };
+    r.real = type(jnApp());
+    const m = jnMutApp("if(tagKind === 'cm')", 'if(false)');
+    r.changed = m.changed;
+    r.mutant = type(m.a);
+  } catch(e){ threw = e.message; }
+  ok("JNT-03 mutant (equipTagText kind branch): without it the first keystroke turns 'step height · cm' back into 'bodyweight'",
+     !threw && r.real === 'step height · cm' && r.changed === true && r.mutant === 'bodyweight', { threw, r });
+}
 
 /* Every async block must settle before the summary prints or the process exits; asyncBlock()
    already turns a throw or a timeout into a FAIL, so Promise.all here never rejects. */

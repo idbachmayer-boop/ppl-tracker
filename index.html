@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-paqW9PVXCXDVpIDR9A61znXgEId78C4ytDkx20ncV3o=' https://www.gstatic.com/firebasejs/10.14.1/ https://apis.google.com/js/api.js https://apis.google.com/_/scs/abc-static/; connect-src https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://api.open-meteo.com https://geocoding-api.open-meteo.com; frame-src https://ppl-tracker-a1d87.firebaseapp.com/__/auth/; img-src 'self' data:; style-src 'self' 'unsafe-inline'; manifest-src blob:; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-C850UDUVPPHDiaWJVKQxuEqI2KuDaHaV4ctImo2u3X8=' https://www.gstatic.com/firebasejs/10.14.1/ https://apis.google.com/js/api.js https://apis.google.com/_/scs/abc-static/; connect-src https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://api.open-meteo.com https://geocoding-api.open-meteo.com; frame-src https://ppl-tracker-a1d87.firebaseapp.com/__/auth/; img-src 'self' data:; style-src 'self' 'unsafe-inline'; manifest-src blob:; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1452,11 +1452,11 @@ function setStatus(i,k){
                   : range==='under' ? ` (still under the ${rng.lo}${rng.hi!==rng.lo?'–'+rng.hi:''} target)` : '';
   const tgt=targetSet(i,k), [glyph,cls]=badgeState(st, tgt);
   if(glyph){
-    const was = tgt ? fmtSet(tgt.w, tgt.r) : '';
+    const was = tgt ? fmtSetFor(DB.draft.entries[i], tgt.w, tgt.r) : '';
     return [glyph, range || cls, (cls==='beat'?'Beat last time':'Matched last time') + (was?` (${was})`:'') + rangeNote];
   }
   if(range==='over') return ['↑','over','Over the target rep range'];
-  if(range==='under') return ['↓','under','Under the target rep range'+(tgt?` — last time ${fmtSet(tgt.w,tgt.r)}`:'')];
+  if(range==='under') return ['↓','under','Under the target rep range'+(tgt?` — last time ${fmtSetFor(DB.draft.entries[i], tgt.w, tgt.r)}`:'')];
   return ['','',''];
 }
 function updTargetBadge(i,k){
@@ -2223,7 +2223,7 @@ function viewActive(){
     const kind = exKind(entry), side = exSide(entry, name), sideTxt = sideLabel(side);
     if(collapsedEx.has(i)){ // collapsed to a one-line summary to cut scrolling
       const done = entry.sets.filter(x=>!x.skipped && x.r!=='');
-      const summary = done.length ? done.map(x=>fmtSet(x.w,x.r)).join(', ') : 'no sets yet';
+      const summary = done.length ? done.map(x=>fmtSetFor(entry, x.w, x.r)).join(', ') : 'no sets yet';
       return `<div class="ex-card"><div class="ex-accent ${barClass(g)}"></div>
         <button class="ex-body tap" style="padding:11px 14px;cursor:pointer" data-action="toggleExCollapse" data-i="${esc(i)}">
           <span class="row"><span style="display:block;min-width:0"><span style="font-weight:700;font-size:14px">${esc(entry.name)}</span> <span class="muted" style="font-size:12px">${done.length?'✓ ':''}${esc(summary)}</span></span><span class="muted" style="white-space:nowrap">▾ expand</span></span>
@@ -2260,7 +2260,8 @@ function viewActive(){
          pre-filled: a suggestion shouldn't quietly become a logged number. */
       const best = altReal.reduce((a,x)=> e1rm(x.w,x.r) > e1rm(a.w,a.r) ? x : a, altReal[0]);
       const offRange = best && (+best.r < rng.lo || +best.r > rng.hi);
-      const sug = offRange ? translateLoad(best.w, best.r, rng.lo, entry) : null;   // the entry's own ladder (IN-09)
+      /* Never for a step height or a hold time: neither is a load to translate (JNT-03). */
+      const sug = (offRange && !kind) ? translateLoad(best.w, best.r, rng.lo, entry) : null;   // the entry's own ladder (IN-09)
       if(sug) lastLine += ` <span class="muted">→ suggest <strong>${esc(sug)} ${esc(DB.unit)}</strong> for ${rng.lo}${rng.hi!==rng.lo?'–'+rng.hi:''}</span>`;
       if(alt.entry.note) noteHint = `<div class="last-note">📝 Last note: ${esc(alt.entry.note)}</div>`;
     }
@@ -2285,7 +2286,8 @@ function viewActive(){
         ? `<div class="coach deload">↓ Already at the lightest weight — cut a set or reps instead. <button class="coach-btn" data-action="undeloadExercise" data-i="${esc(i)}">undo</button></div>`
         : `<div class="coach deload">↓ Deloaded −10% this session — rebuild from here. <button class="coach-btn" data-action="undeloadExercise" data-i="${esc(i)}">undo</button></div>`;
     }
-    else if(isStalledSlot(entry.name, name, i)) coachHint = `<div class="coach stall">⚠ Stalled — no extra rep or weight for 3 sessions in a row on ${esc(name)}. <button class="coach-btn" data-action="deloadExercise" data-i="${esc(i)}">Deload −10%</button> or swap the exercise above.</div>`;
+    /* No stall hint on a step height or a hold time: there is no load to cut by 10% (JNT-03). */
+    else if(!kind && isStalledSlot(entry.name, name, i)) coachHint = `<div class="coach stall">⚠ Stalled — no extra rep or weight for 3 sessions in a row on ${esc(name)}. <button class="coach-btn" data-action="deloadExercise" data-i="${esc(i)}">Deload −10%</button> or swap the exercise above.</div>`;
     const opts = s.examples.map(e=>`<option ${e===entry.name?'selected':''}>${esc(e)}</option>`).join('') +
                  (s.examples.includes(entry.name)?'':`<option selected>${esc(entry.name)}</option>`) +
                  `<option value="__custom">+ Custom…</option>`;
@@ -2322,7 +2324,7 @@ function viewActive(){
         <div class="set-grid" style="${kind === 'sec' ? secCols + ';' : ''}margin-bottom:4px"><span></span>${kind === 'sec' ? '' : `<span class="colhead">${kind === 'cm' ? 'Step cm' : 'Weight'}</span>`}<span class="colhead">${kind === 'sec' ? 'Sec' : 'Reps'}${side ? '/' + side : ''}</span><span></span><span></span><span></span></div>
         ${setRows}
         <button class="addset" data-action="addSet" data-i="${esc(i)}">+ Add set</button>
-        ${isBarbell(entry)&&DB.unit==='lb'?`<div class="muted" id="plates-${i}" style="font-size:12px;margin-top:8px">${platesText(Math.max(0,...entry.sets.filter(x=>!x.skipped&&x.w!==''&&+x.w>0).map(x=>+x.w))||'', barWeight(entry), barStyle(entry))}</div>`:''}
+        ${!kind&&isBarbell(entry)&&DB.unit==='lb'?`<div class="muted" id="plates-${i}" style="font-size:12px;margin-top:8px">${platesText(Math.max(0,...entry.sets.filter(x=>!x.skipped&&x.w!==''&&+x.w>0).map(x=>+x.w))||'', barWeight(entry), barStyle(entry))}</div>`:''}
         ${i===0 && g!=='joints'?`<div class="warm">
           <button class="warm-toggle" data-action="toggleWarm" data-i="${esc(i)}">${ph('fire','lead')}Warm-up ramp</button>
           <div class="warm-table hidden" id="warm-${i}"></div>
@@ -2520,7 +2522,7 @@ function unskipExercise(i){
 function skipTailHTML(e, prAt){
   const all = e && Array.isArray(e.sets) ? e.sets : [];
   const done = all.map((x,k)=>({x,k})).filter(({x})=> x && !x.skipped && x.r!=='');
-  const sets = done.map(({x,k})=> esc(fmtSet(x.w,x.r)) + (prAt && prAt(k) ? ' 🏆' : '')).join(', ');
+  const sets = done.map(({x,k})=> esc(fmtSetFor(e, x.w, x.r)) + (prAt && prAt(k) ? ' 🏆' : '')).join(', ');
   const why = e && e.reason ? ': <em>'+esc(e.reason)+'</em>' : '';
   return done.length ? `${sets} · rest skipped${why}` : `skipped${why}`;
 }
@@ -2547,7 +2549,7 @@ function exhRowHTML(s, e, prIdx){
     (Array.isArray(e.sets) ? e.sets : []).forEach((x,k)=>{
       if(!x || typeof x !== 'object') return;
       if(x.skipped) parts.push(x.reason ? '<em>skip: ' + esc(x.reason) + '</em>' : '<em>skip</em>');
-      else if(x.r !== '' && x.r != null) parts.push(esc(fmtSet(x.w, x.r)) + (prAt(k) ? ' 🏆' : ''));
+      else if(x.r !== '' && x.r != null) parts.push(esc(fmtSetFor(e, x.w, x.r)) + (prAt(k) ? ' 🏆' : ''));
     });
     body = parts.length ? parts.join(', ') : 'no sets logged';
   }
