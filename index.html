@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-rS1MIdtCtLyEJ7L10Y5h8G9/NCWpz9XRQh2V8dWuX9U=' https://www.gstatic.com/firebasejs/10.14.1/ https://apis.google.com/js/api.js https://apis.google.com/_/scs/abc-static/; connect-src https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://api.open-meteo.com https://geocoding-api.open-meteo.com; frame-src https://ppl-tracker-a1d87.firebaseapp.com/__/auth/; img-src 'self' data:; style-src 'self' 'unsafe-inline'; manifest-src blob:; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-paqW9PVXCXDVpIDR9A61znXgEId78C4ytDkx20ncV3o=' https://www.gstatic.com/firebasejs/10.14.1/ https://apis.google.com/js/api.js https://apis.google.com/_/scs/abc-static/; connect-src https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://api.open-meteo.com https://geocoding-api.open-meteo.com; frame-src https://ppl-tracker-a1d87.firebaseapp.com/__/auth/; img-src 'self' data:; style-src 'self' 'unsafe-inline'; manifest-src blob:; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -2242,11 +2242,15 @@ function viewActive(){
       lastLine = `Last time (${fmtDate(ref.date)}): <strong>${esc(real.map(x=> fmtSetFor(ref.entry, x.w, x.r)).join(',  '))||'—'}</strong>`;
       const aw = addWeightInfo(name, i, entry.name, entry);
       /* Bodyweight (weight 0 or blank) at the top has no next number to suggest (PROG-05, D-08). A step
-         height is never a load: a higher step is the progression (JNT-03). */
-      flag = (aw && aw.allTop)
-        ? `<span class="flag">${kind === 'cm' ? '⬆ Higher step'
-            : `⬆ Add weight${(aw.hasLoad && aw.newW != null)?` → ${esc(aw.newW)} ${esc(DB.unit)}`:' (belt) or harder variation'}`}</span>`
-        : '';
+         height or a hold time is never a load, and the Joints day progresses a bodyweight row by a small
+         plate or a harder variation, never a belt (JNT-03). */
+      const flagText = !(aw && aw.allTop) ? ''
+        : kind === 'cm' ? '⬆ Higher step'
+        : kind === 'sec' ? '⬆ Harder variation'
+        : (aw.hasLoad && aw.newW != null) ? `⬆ Add weight → ${esc(aw.newW)} ${esc(DB.unit)}`
+        : g === 'joints' ? '⬆ Small plate or harder variation'
+        : '⬆ Add weight (belt) or harder variation';
+      flag = flagText ? `<span class="flag">${flagText}</span>` : '';
       if(ref.entry.note) noteHint = `<div class="last-note">📝 Last note: ${esc(ref.entry.note)}</div>`;
     } else if(alt){
       const altReal = alt.entry.sets.filter(x=>!x.skipped && x.r!=='');
@@ -2285,12 +2289,14 @@ function viewActive(){
     const opts = s.examples.map(e=>`<option ${e===entry.name?'selected':''}>${esc(e)}</option>`).join('') +
                  (s.examples.includes(entry.name)?'':`<option selected>${esc(entry.name)}</option>`) +
                  `<option value="__custom">+ Custom…</option>`;
+    const secCols = 'grid-template-columns:20px 1fr 16px 24px 24px';
     const setRows = entry.sets.map((st,k)=>{
       if(st.skipped) return `<div class="skip-note"><span>${ph('skip-forward','lead')}Set ${k+1} skipped${st.reason?': <em>'+esc(st.reason)+'</em>':''}</span><button data-action="unskipSet" data-i="${esc(i)}" data-k="${esc(k)}">Undo</button></div>`;
       const [bt,bc,btitle] = setStatus(i,k);
-      return `<div class="set-grid">
+      /* A hold in seconds has no weight column: its `w` stays '', as the dead hang's does (JNT-03). */
+      return `<div class="set-grid"${kind === 'sec' ? ` style="${secCols}"` : ''}>
         <span class="set-no">${k+1}</span>
-        <input type="number" inputmode="decimal" id="w-${i}-${k}" placeholder="${kind === 'cm' ? 'cm' : '0=BW'}" value="${esc(st.w)}" data-action="setWeight" data-i="${esc(i)}" data-k="${esc(k)}">
+        ${kind === 'sec' ? '' : `<input type="number" inputmode="decimal" id="w-${i}-${k}" placeholder="${kind === 'cm' ? 'cm' : '0=BW'}" value="${esc(st.w)}" data-action="setWeight" data-i="${esc(i)}" data-k="${esc(k)}">`}
         <input type="number" inputmode="numeric" id="r-${i}-${k}" placeholder="${esc(repHint(i,k))}" value="${esc(st.r)}" data-action="setReps" data-i="${esc(i)}" data-k="${esc(k)}">
         <span id="tgt-${i}-${k}" class="tgt-badge ${bc}" title="${esc(btitle||'')}">${bt}</span>
         <button class="skip-set" data-action="skipSet" data-i="${esc(i)}" data-k="${esc(k)}" title="skip this set">${ph('skip-forward')}</button>
@@ -2313,7 +2319,7 @@ function viewActive(){
         ${open ? exhPanelHTML(i, entry) : ''}
         ${noteHint}
         ${coachHint}
-        <div class="set-grid" style="margin-bottom:4px"><span></span><span class="colhead">${kind === 'cm' ? 'Step cm' : 'Weight'}</span><span class="colhead">Reps${side ? '/' + side : ''}</span><span></span><span></span><span></span></div>
+        <div class="set-grid" style="${kind === 'sec' ? secCols + ';' : ''}margin-bottom:4px"><span></span>${kind === 'sec' ? '' : `<span class="colhead">${kind === 'cm' ? 'Step cm' : 'Weight'}</span>`}<span class="colhead">${kind === 'sec' ? 'Sec' : 'Reps'}${side ? '/' + side : ''}</span><span></span><span></span><span></span></div>
         ${setRows}
         <button class="addset" data-action="addSet" data-i="${esc(i)}">+ Add set</button>
         ${isBarbell(entry)&&DB.unit==='lb'?`<div class="muted" id="plates-${i}" style="font-size:12px;margin-top:8px">${platesText(Math.max(0,...entry.sets.filter(x=>!x.skipped&&x.w!==''&&+x.w>0).map(x=>+x.w))||'', barWeight(entry), barStyle(entry))}</div>`:''}

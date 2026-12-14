@@ -13182,6 +13182,108 @@ const jnHeads = c => String(c || '').split('<span class="colhead">').slice(1).ma
      !threw && JSON.stringify(r.heads) === '["Weight","Reps"]' && typeof r.badge === 'string'
        && / reps$/.test(r.badge) && !r.badge.includes('each') && r.ramp && r.placeholder, { threw, r });
 }
+const JN_SEC_COLS = 'grid-template-columns:20px 1fr 16px 24px 24px';
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    const d = jnStart(a);
+    const c = jnCard(a.viewActive(), 5);
+    r.name = d.entries[5].name;
+    r.missing = ['Trunk · Side plank · each side', '20–45 sec each side', 'knees bent if needed', 'Sec/side',
+                 'timed hold · seconds', 'No previous data — set your baseline.'].filter(t => !c.includes(t));
+    r.cols = c.split(JN_SEC_COLS).length - 1;
+    r.weightInputs = c.split('data-action="setWeight"').length - 1;
+    r.heads = jnHeads(c);
+    r.w = d.entries[5].sets.map(x => x.w);
+  } catch(e){ threw = e.message; }
+  ok('JNT-03 seconds: a side plank card has no weight column, one Sec/side head, a sec each-side badge and the timed-hold line',
+     !threw && r.name === 'Side plank' && r.missing.length === 0 && r.cols >= 3 && r.weightInputs === 0
+       && JSON.stringify(r.heads) === '["Sec/side"]' && JSON.stringify(r.w) === '["",""]', { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const top = jnApp(b => jnHist(b, 'js1', -3, 5, 'Side plank', [['', 45], ['', 45]]));
+    jnStart(top);
+    const c1 = jnCard(top.viewActive(), 5);
+    r.top = { last: c1.includes('<strong>45 s,  45 s</strong>'), flag: jnFlag(c1) };
+    const under = jnApp(b => jnHist(b, 'js2', -3, 5, 'Side plank', [['', 45], ['', 44]]));
+    jnStart(under);
+    const c2 = jnCard(under.viewActive(), 5);
+    r.under = { last: c2.includes('<strong>45 s,  44 s</strong>'), flag: c2.includes('class="flag"') };
+  } catch(e){ threw = e.message; }
+  ok('JNT-03 seconds boundary: 45 s on both sets flags ⬆ Harder variation, and 45 s plus 44 s has no flag',
+     !threw && r.top.last && r.top.flag === '⬆ Harder variation' && r.under.last && r.under.flag === false, { threw, r });
+}
+{
+  let c = '', threw = null;
+  try {
+    const a = jnApp();
+    jnStart(a);
+    c = jnCard(a.viewActive(), 2);
+  } catch(e){ threw = e.message; }
+  ok('JNT-03 per side: the Pallof press reads each side in its meta, badge and reps head, and keeps the weight column',
+     !threw && c.includes('Trunk · Anti-rotation · each side') && jnBadge(c) === '8–12 reps each side'
+       && JSON.stringify(jnHeads(c)) === '["Weight","Reps/side"]', { threw, heads: jnHeads(c), badge: jnBadge(c) });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    jnStart(a);
+    a.__sandbox.pickEx(1, { value: '45° back extension' });
+    a.__sandbox.pickEx(5, { value: 'Dead bug' });
+    a.__sandbox.pickEx(0, { value: 'Spanish squat (shallow)' });
+    const html = a.viewActive();
+    const c1 = jnCard(html, 1), c5 = jnCard(html, 5), c0 = jnCard(html, 0);
+    r.back = { badge: jnBadge(c1), heads: jnHeads(c1) };
+    r.dead = { badge: jnBadge(c5), heads: jnHeads(c5), weight: c5.includes('data-action="setWeight"'), tag: c5.includes('timed hold') };
+    r.spanish = { heads: jnHeads(c0), bw: c0.includes('placeholder="0=BW"'), cm: c0.includes('placeholder="cm"'), tag: c0.includes('step height') };
+  } catch(e){ threw = e.message; }
+  ok('JNT-03 follows the exercise: a two-sided alternate reads plain reps, Dead bug on the side-plank slot reads reps each side, and Spanish squat reads Weight',
+     !threw && r.back.badge === '8–15 reps' && JSON.stringify(r.back.heads) === '["Weight","Reps"]'
+       && r.dead.badge === '6–10 reps each side' && JSON.stringify(r.dead.heads) === '["Weight","Reps/side"]' && r.dead.weight && !r.dead.tag
+       && JSON.stringify(r.spanish.heads) === '["Weight","Reps"]' && r.spanish.bw && !r.spanish.cm && !r.spanish.tag, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const bw = jnApp(b => jnHist(b, 'jf1', -3, 1, '45° back extension', [[0, 15], [0, 15]]));
+    jnStart(bw);
+    r.bw = jnFlag(jnCard(bw.viewActive(), 1));
+    const loaded = jnApp(b => jnHist(b, 'jf2', -3, 2, 'Pallof press', [[15, 12], [15, 12]]));
+    jnStart(loaded);
+    r.loaded = jnFlag(jnCard(loaded.viewActive(), 2));
+    const push = jnApp(b => {
+      const slots = b.PROGRAM['PUSH 2'].slots;
+      const entries = slots.slice(0, 5).map(s => ({ name: s.examples[0], sets: [] }));
+      entries.push({ name: 'Dips', sets: [0, 1, 2].map(() => ({ w: '0', r: '15', skipped: false })) });
+      b.DB.sessions.push({ id: 'jf3', workout: 'PUSH 2', date: dayOff(-1), endedAt: 104, extras: {}, entries });
+    });
+    push.DB.draft = null;
+    push.__sandbox.startWorkout('PUSH 2');
+    r.push = jnFlag(jnCard(push.viewActive(), 5));
+  } catch(e){ threw = e.message; }
+  ok('JNT-03 flags: a Joints bodyweight row says small plate or harder variation, a loaded one names the next weight, and PUSH 2 keeps the belt words',
+     !threw && r.bw === '⬆ Small plate or harder variation' && r.loaded === '⬆ Add weight → 17.5 lb'
+       && r.push === '⬆ Add weight (belt) or harder variation', { threw, r });
+}
+{
+  let r = null, threw = null;
+  try {
+    const a = jnApp();
+    const f = jnFn(a, 'exSide'), l = jnFn(a, 'sideLabel');
+    r = f && l ? [f({ name: 'Dead bug' }, 'PUSH 1'), f({ name: 'Dead bug' }, JN), f('Step-down', JN), f('Step-down', 'constructor'),
+                  f('Step-down', null), l('leg'), l('side'), l('x')] : null;
+  } catch(e){ threw = e.message; }
+  ok('JNT-03 scope: the side label applies on the Joints day only, so the abs Dead bug keeps plain reps',
+     !threw && JSON.stringify(r) === '["","side","leg","","","each leg","each side",""]', { threw, r });
+}
 
 /* Every async block must settle before the summary prints or the process exits; asyncBlock()
    already turns a throw or a timeout into a FAIL, so Promise.all here never rejects. */
