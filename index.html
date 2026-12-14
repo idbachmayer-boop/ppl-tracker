@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Rf6vbIceqiNa63Nsi2H+Sbx3MJ3ehcVVWL3ckp3Ef2E=' https://www.gstatic.com/firebasejs/10.14.1/ https://apis.google.com/js/api.js https://apis.google.com/_/scs/abc-static/; connect-src https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://api.open-meteo.com https://geocoding-api.open-meteo.com; frame-src https://ppl-tracker-a1d87.firebaseapp.com/__/auth/; img-src 'self' data:; style-src 'self' 'unsafe-inline'; manifest-src blob:; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-X5MRgJn75A44IAWxDuaQbiq/0hPkIwKVZXONZy8Z8wk=' https://www.gstatic.com/firebasejs/10.14.1/ https://apis.google.com/js/api.js https://apis.google.com/_/scs/abc-static/; connect-src https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://api.open-meteo.com https://geocoding-api.open-meteo.com; frame-src https://ppl-tracker-a1d87.firebaseapp.com/__/auth/; img-src 'self' data:; style-src 'self' 'unsafe-inline'; manifest-src blob:; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1042,6 +1042,33 @@ function lastSessionOf(workout){
   const ls = liveSessions();
   for(let i=ls.length-1;i>=0;i--) if(ls[i].workout===workout && !ls[i].skipped) return ls[i];
   return null;
+}
+/* The D-08 gate (JNT-05): what the last Joints day's check says about this one. Null unless `workout` is
+   an own PROGRAM key of the Joints group and an earlier live, non-skipped session of it exists, leaving
+   out the session whose id is skipId (the one being edited). The answer reads only that stored session,
+   through cleanJointCheck, never the in-progress workout: pain typed today pauses nothing until the next
+   Joints day. `paused` withholds the ⬆ flags and the raised prefill; it never lowers anything. */
+function jointGate(workout, skipId){
+  if(typeof workout !== 'string' || !Object.prototype.hasOwnProperty.call(PROGRAM, workout) || PROGRAM[workout].group !== 'joints') return null;
+  const ls = liveSessions();
+  for(let i=ls.length-1;i>=0;i--){
+    const s = ls[i];
+    if(!s || s.workout !== workout || s.skipped || (skipId && s.id === skipId)) continue;
+    const jc = cleanJointCheck(s.jointCheck, true);
+    const areas = JOINT_AREAS.filter(a=> a in jc && jc[a] >= 3).map(a=> ({ area:a, v:jc[a] }));
+    const max = Math.max(0, ...JOINT_AREAS.filter(a=> a in jc).map(a=> jc[a]));
+    const morningFalse = jc.morning === false;
+    return { max, areas, morningFalse, paused: max >= 3 || morningFalse, date: s.date };
+  }
+  return null;
+}
+/* The S3 banner over the Joints Log screen: empty unless the gate holds. Every value is a whole number
+   from cleanJointCheck and every word from JOINT_WORD, and each still goes through esc(). */
+function jointBannerHTML(gate){
+  if(!gate || !gate.paused) return '';
+  const areas = gate.areas.map(x=> `${esc(JOINT_WORD[x.area])} ${esc(x.v)}`).join(', ');
+  const text = `Last Joints day: pain 3–4 (${areas}). <strong>⬆ Add weight is paused today</strong> — repeat the same dose.`;
+  return `<div class="coach" style="background:var(--warm-bg);border:1px solid var(--warm-bd)">${ph('warning','lead')}${text}</div>`;
 }
 /* Most recent REAL performance of a given slot (ignores skipped days and skipped sets).
    This is the number you have to beat — a skip never resets your baseline.
@@ -2235,6 +2262,10 @@ function startBackdate(name){
 function viewActive(){
   const name = DB.draft.workout, g = PROGRAM[name].group;
   const slots = PROGRAM[name].slots;
+  /* The D-08 gate reads the previous Joints day, never this draft, and leaves out the session being
+     edited. While it holds, no slot shows a ⬆ flag and the banner above the Warm-up says why. */
+  const gate = g === 'joints' ? jointGate(name, DB.draft.editRef) : null;
+  const paused = !!(gate && gate.paused);
   const cardList = slots.map((s,i)=>{
     const entry = DB.draft.entries[i];
     /* An optional slot that is off (the Joints throw, `_off` on its draft entry) is one quiet line with
@@ -2275,7 +2306,7 @@ function viewActive(){
         : (aw.hasLoad && aw.newW != null) ? `⬆ Add weight → ${esc(aw.newW)} ${esc(DB.unit)}`
         : g === 'joints' ? '⬆ Small plate or harder variation'
         : '⬆ Add weight (belt) or harder variation';
-      flag = flagText ? `<span class="flag">${flagText}</span>` : '';
+      flag = (flagText && !paused) ? `<span class="flag">${flagText}</span>` : '';
       if(ref.entry.note) noteHint = `<div class="last-note">📝 Last note: ${esc(ref.entry.note)}</div>`;
     } else if(alt){
       const altReal = alt.entry.sets.filter(x=>!x.skipped && x.r!=='');
@@ -2407,7 +2438,7 @@ function viewActive(){
   const acc = accessoryBlocks(g, name);
   return `
     ${header}
-    <div style="margin-top:16px">${acc.warm}${cards}${acc.lifts}${stairsCard}${acc.cooldown}</div>
+    <div style="margin-top:16px">${jointBannerHTML(gate)}${acc.warm}${cards}${acc.lifts}${stairsCard}${acc.cooldown}</div>
     ${jointCheckCardHTML()}
     <div class="card">
       <div class="muted" style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">Session note</div>

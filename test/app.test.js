@@ -14537,6 +14537,75 @@ const JN5_HOSTILE_ID = 'j"><img src=x>';
      && done.includes(JN5_NO) && canon(jn5Ctrls(done)) === canon([{ id: 'jn-f2', v: '1' }]), states.map(c => c.label));
 }
 
+/* ── JNT-05: pain on one Joints day pauses ⬆ Add weight on the next (Phase 11.1, plan 06) ──
+   jn6Hist seeds one finished Joints session: the back extension at bodyweight 0×15, 0×15 in slot 1 and
+   the Pallof press at 15×12, 15×12 in slot 2 (both at the top of their range), with the given jointCheck.
+   Sessions are pushed and then sorted, so array order is date order, as finishWorkout leaves it. */
+const JN6_COACH = '<div class="coach" style="background:var(--warm-bg);border:1px solid var(--warm-bd)">';
+const JN6_REPEAT = 'Last Joints day: pain 3–4 (knee 4). <strong>⬆ Add weight is paused today</strong> — repeat the same dose.';
+const JN6_PAUSED = 'Add weight is paused today';
+function jn6Hist(b, id, n, jc, extra){
+  const set = (w, r) => ({ w: String(w), r: String(r), skipped: false });
+  const s = jnSession(id, n, [
+    { name: 'Step-down', sets: [] },
+    { name: '45° back extension', sets: [set(0, 15), set(0, 15)] },
+    { name: 'Pallof press', sets: [set(15, 12), set(15, 12)] },
+  ]);
+  if(jc !== undefined) s.jointCheck = jc;
+  if(extra) Object.assign(s, extra);
+  b.DB.sessions.push(s);
+  b.__sandbox.sortSessions();
+}
+/* A fresh Joints draft over the seeded history, rendered. */
+function jn6Render(seed){
+  const a = jnApp(seed);
+  jnStart(a);
+  return { a, html: a.viewActive() };
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const { html } = jn6Render(b => jn6Hist(b, 'jg-1', -7, { knee: 4 }));
+    r.banner = html.includes(JN6_REPEAT);
+    const at = html.indexOf(JN6_REPEAT), coachAt = html.lastIndexOf(JN6_COACH, at);
+    r.inCoach = at > 0 && coachAt >= 0 && !html.slice(coachAt, at).includes('</div>');
+    r.beforeWarm = at > 0 && at < html.indexOf('data-key="warmup"');
+    r.flags = html.split('class="flag"').length - 1;
+  } catch(e){ threw = e.message; }
+  ok('JNT-05 tracer: pain 4 in the knee last Joints day puts the warm "repeat the same dose" banner above the Warm-up and takes every ⬆ flag off the Log screen',
+     !threw && r.banner && r.inCoach && r.beforeWarm && r.flags === 0, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const { html } = jn6Render(b => jn6Hist(b, 'jg-1', -7, { knee: 1 }));
+    r.banner = html.includes(JN6_PAUSED);
+    r.flag2 = jnFlag(jnCard(html, 2));
+    r.flag1 = jnFlag(jnCard(html, 1));
+  } catch(e){ threw = e.message; }
+  ok('JNT-05 clean control: pain 1 last Joints day shows no banner, and the Pallof press card keeps "⬆ Add weight → 17.5 lb"',
+     !threw && r.banner === false && r.flag2 === '⬆ Add weight → 17.5 lb' && r.flag1 === '⬆ Small plate or harder variation', { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp(b => jn6Hist(b, 'jg-1', -7, { knee: 9 }));
+    a.DB.draft = null;
+    a.__sandbox.startWorkout('PUSH 1');
+    const html = a.viewActive();
+    r.workout = a.DB.draft && a.DB.draft.workout;
+    r.banner = html.includes(JN6_PAUSED);
+    const g = jnFn(a, 'jointGate');
+    r.gate = g ? g('PUSH 1', null) : 'missing';
+    r.own = g ? g('toString', null) : 'missing';
+    r.joints = g ? !!(g(JN, null) || {}).paused : 'missing';
+  } catch(e){ threw = e.message; }
+  ok('JNT-05 scope: a PUSH 1 draft never shows the banner, and jointGate answers null for any workout that is not an own Joints key',
+     !threw && r.workout === 'PUSH 1' && r.banner === false && r.gate === null && r.own === null && r.joints === true, { threw, r });
+}
 /* Every async block must settle before the summary prints or the process exits; asyncBlock()
    already turns a throw or a timeout into a FAIL, so Promise.all here never rejects. */
 Promise.all(pendingAsync).then(async () => {
