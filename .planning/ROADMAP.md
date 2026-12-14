@@ -255,7 +255,7 @@ his joints felt, so the next session backs off instead of adding weight when som
   6. Three new stretches appear in Core & mobility, and no past day's stretch count or streak changes
      (JNT-06).
 
-**Plans:** 2/7 plans executed
+**Plans:** 3/7 plans executed
 
 Plans:
 **Wave 1**
@@ -268,7 +268,7 @@ Plans:
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
-- [ ] 11.1-03-PLAN.md — History, Progress, the Train preview and the export in the same units; no PR or e1RM from a step height (JNT-03)
+- [x] 11.1-03-PLAN.md — History, Progress, the Train preview and the export in the same units; no PR or e1RM from a step height (JNT-03)
 
 **Wave 4** *(blocked on Wave 3 completion)*
 

@@ -5,15 +5,15 @@ milestone_name: Training accuracy, lawn & sleep
 current_phase: 11.1
 current_phase_name: joint-and-tendon-resilience-day
 status: executing
-stopped_at: Completed 11.1-02-PLAN.md
-last_updated: "2026-12-14T01:34:00.494Z"
+stopped_at: Completed 11.1-03-PLAN.md
+last_updated: "2026-12-14T01:49:13.117Z"
 last_activity: 2026-12-13
 last_activity_desc: Phase 11.1 execution started
 progress:
   total_phases: 7
   completed_phases: 3
   total_plans: 26
-  completed_plans: 20
+  completed_plans: 21
   percent: 43
 ---
 
@@ -29,11 +29,11 @@ See: .planning/PROJECT.md (updated 2026-11-11)
 ## Current Position
 
 Phase: 11.1 (joint-and-tendon-resilience-day) — EXECUTING
-Plan: 3 of 7
+Plan: 4 of 7
 Status: Ready to execute
 Last activity: 2026-12-13 — Phase 11.1 execution started
 
-Progress: [████████░░] 77%
+Progress: [████████░░] 81%
 
 ## Performance Metrics
 
@@ -119,6 +119,7 @@ Progress: [████████░░] 77%
 | Phase 11 P04 | 15 min | 3 tasks | 3 files |
 | Phase 11.1 P01 | 255min | 3 tasks | 5 files |
 | Phase 11.1 P02 | 12min | 3 tasks | 3 files |
+| Phase 11.1 P03 | 14min | 3 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -175,6 +176,9 @@ SUMMARY files under `.planning/milestones/v1.0-phases/`.
 - [Phase ?]: 11.1-02: exKind and exSide share one identity lookup (exAttr), registry aliases first, so a renamed or merged step-down keeps cm
 - [Phase ?]: 11.1-02: a kinded exercise gets newW null in addWeightInfo whatever its Settings type, so the prefill keeps the last height
 - [Phase ?]: 11.1-02: Joints flag order is Higher step (cm), Harder variation (sec), the loaded next weight, Small plate or harder variation (bodyweight), then the belt words on other days
+- [Phase ?]: 11.1-03: a side plank's export weight cell is blank whatever w holds, since a switched slot can leave a hidden weight
+- [Phase ?]: 11.1-03: History adds each side / each leg only after real set text on a Joints-day main entry
+- [Phase ?]: 11.1-03: the export rewrites a reps cell only for a kinded or per-side exercise, so other rows keep their stored value
 
 ### Pending Todos
 
@@ -219,8 +223,8 @@ Items acknowledged and deferred at milestone close on 2026-10-09 (`audit-open` r
 
 ## Session Continuity
 
-Last session: 2026-12-14T01:34:00.470Z
-Stopped at: Completed 11.1-02-PLAN.md
+Last session: 2026-12-14T01:49:13.088Z
+Stopped at: Completed 11.1-03-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
