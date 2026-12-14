@@ -14161,6 +14161,164 @@ const JN4_FULL = () => ({ knee: 4, elbow: 0, wrist: 1, back: 2, bowled: true, mo
   ok('JNT-04 schema: the after-session check needs no schema bump, SCHEMA is still 20', a.SCHEMA === 20, a.SCHEMA);
 }
 
+/* ── JNT-04 (11.1-05): "Back to normal this morning?" on Today, the day after a Joints session ──
+   Every session here is a plain object with an id, a dayOff date, an endedAt and an entries array,
+   pushed onto the instance's own DB; populatedDB never gains one. The harness clock is Friday
+   7 Aug 2026 12:00 Chicago (afternoon), so yesterday is dayOff(-1). */
+const JN5_Q = 'Back to normal this morning?';
+const JN5_YES = 'Back to normal — logged.';
+const JN5_NO = 'Not back to normal yet — ease off whatever still hurts next Joints day.';
+function jn5Add(a, id, extra){
+  const s = Object.assign({ id, workout: JN, date: dayOff(-1), endedAt: 9, mtime: 1000, extras: {},
+    entries: [{ name: 'Pallof press', sets: [{ w: '15', r: '10', skipped: false }] }] }, extra);
+  a.DB.sessions.push(s);
+  a.__sandbox.sortSessions();
+  return s;
+}
+const jn5Row = (db, id) => (db.sessions || []).find(s => s && s.id === id) || null;
+const jn5Html = a => a.__sandbox.document.getElementById('app').innerHTML || '';
+const jn5Toast = a => a.__sandbox.document.getElementById('toast').textContent;
+const jn5Ctrls = html => controlsIn(html).filter(c => c.data.action === 'setMorningCheck').map(c => ({ id: c.data.id, v: c.data.v }));
+/* Fire the setMorningCheck control on Today whose data-id and data-v match; false when none rendered. */
+function jn5Tap(a, id, v){
+  const c = controlsIn(a.viewToday()).find(x => x.data.action === 'setMorningCheck' && x.data.id === id && x.data.v === v);
+  if(c) fireAction(a, 'click', fakeEl(c.data));
+  return !!c;
+}
+/* Today's cards in order after the greeting, the backup and storage banners left out. */
+function jn5Cards(html){
+  const s = String(html || ''), h = s.indexOf('</h1>');
+  return s.slice(h < 0 ? 0 : h).split('<div class="card"').slice(1)
+    .filter(c => !c.includes('Back up your data') && !c.includes('This device is out of storage'));
+}
+/* One Joints session yesterday on populatedDB (4-day mode), answered by a tap on Today; returns the
+   app, the push spy and the stale copy a second device still holds (the row before the answer,
+   updatedAt a minute past this instance's frozen clock, so the stale side is the newer one). */
+function jn5Answer(a, v){
+  jn5Add(a, 'jn-y', { jointCheck: { knee: 2 } });
+  a.DB.updatedAt = 1000;
+  a.go('today');
+  const spy = spyPushes(a);
+  const tapped = jn5Tap(a, 'jn-y', v);
+  const local = clone(a.DB);
+  const stale = clone(local);
+  const sr = jn5Row(stale, 'jn-y');
+  if(sr){ sr.jointCheck = { knee: 2 }; sr.mtime = 1000; }
+  stale.updatedAt = a.__sandbox.Date.now() + 60000;
+  const once = a.mergeDB(clone(stale), clone(local));
+  const twice = a.mergeDB(clone(stale), clone(once));
+  return { tapped, spy, local, stale, once, twice };
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp(x => jn5Add(x, 'jn-y', { jointCheck: { knee: 2 } }));
+    const html = a.viewToday();
+    r.q = html.indexOf(JN5_Q);
+    r.start = html.indexOf('data-action="startWorkout"');
+    r.first = (jn5Cards(html)[0] || '').includes(JN5_Q);
+    r.ctrls = jn5Ctrls(html);
+    r.labels = (html.match(/<button[^>]*data-action="setMorningCheck"[^>]*>[^<]*<\/button>/g) || []).map(t => t.replace(/<[^>]*>/g, ''));
+    r.kicker = html.includes('Joints day · next morning');
+    r.helper = html.includes('Knee, elbow, wrist and low back, after yesterday’s Joints day.');
+  } catch(e){ threw = e.message; }
+  ok('JNT-04 tracer: the day after a Joints session, Today asks "Back to normal this morning?" first, ahead of the workout card, with Not yet (0) and Yes, back to normal (1) on that session',
+     !threw && r.q >= 0 && r.start > r.q && r.first && r.kicker && r.helper
+     && canon(r.ctrls) === canon([{ id: 'jn-y', v: '0' }, { id: 'jn-y', v: '1' }])
+     && canon(r.labels) === canon(['Not yet', 'Yes, back to normal']), { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    const before = 1000;
+    const out = jn5Answer(a, '1');
+    const row = jn5Row(a.DB, 'jn-y');
+    r.tapped = out.tapped;
+    r.jc = row && row.jointCheck;
+    r.mtime = row && row.mtime;
+    r.pushes = out.spy.n;
+    r.updated = a.DB.updatedAt !== before;
+    r.toast = jn5Toast(a);
+    const html = jn5Html(a), cards = jn5Cards(html);
+    r.logged = (cards[cards.length - 1] || '').includes(JN5_YES);
+    r.question = html.includes(JN5_Q);
+    r.ctrls = jn5Ctrls(html);
+    r.after = html.indexOf('Change answer') > html.indexOf('What did you do today?') && html.indexOf('What did you do today?') >= 0;
+  } catch(e){ threw = e.message; }
+  ok('JNT-04 tracer (tap): Yes stores morning true on that session with touch() and save() (one push, updatedAt bumped), toasts, and the card moves to the end reading "Back to normal — logged." with Change answer (0)',
+     !threw && r.tapped && canon(r.jc) === canon({ knee: 2, morning: true }) && r.mtime > 1000 && r.pushes === 1 && r.updated
+     && r.toast === 'Logged: back to normal' && r.logged && !r.question && r.after
+     && canon(r.ctrls) === canon([{ id: 'jn-y', v: '0' }]), { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const out = jn5Answer(jnApp(), '1');
+    r.staleNewer = out.stale.updatedAt > out.local.updatedAt;
+    r.once = jn5Row(out.once, 'jn-y') && jn5Row(out.once, 'jn-y').jointCheck;
+    r.twice = jn5Row(out.twice, 'jn-y') && jn5Row(out.twice, 'jn-y').jointCheck;
+  } catch(e){ threw = e.message; }
+  ok('JNT-04 tracer (replay): a stale device holding the unanswered row (mtime 1000, newer updatedAt) never overwrites morning true, and replaying it again still keeps it',
+     !threw && r.staleNewer && canon(r.once) === canon({ knee: 2, morning: true }) && canon(r.twice) === canon({ knee: 2, morning: true }), { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    const out = jn5Answer(a, '0');
+    const row = jn5Row(a.DB, 'jn-y');
+    r.tapped = out.tapped;
+    r.jc = row && row.jointCheck;
+    r.explicit = !!row && !!row.jointCheck && row.jointCheck.morning === false;
+    r.pushes = out.spy.n;
+    r.toast = jn5Toast(a);
+    r.text = jn5Html(a).includes(JN5_NO);
+    r.once = jn5Row(out.once, 'jn-y') && jn5Row(out.once, 'jn-y').jointCheck;
+    r.twice = jn5Row(out.twice, 'jn-y') && jn5Row(out.twice, 'jn-y').jointCheck;
+  } catch(e){ threw = e.message; }
+  ok('JNT-04 explicit false: Not yet stores morning as an explicit false, toasts, and the stale-device merge and its replay both keep false',
+     !threw && r.tapped && r.explicit && canon(r.jc) === canon({ knee: 2, morning: false }) && r.pushes === 1
+     && r.toast === 'Logged: not back to normal' && r.text
+     && canon(r.once) === canon({ knee: 2, morning: false }) && canon(r.twice) === canon({ knee: 2, morning: false }), { threw, r });
+}
+const JN5_TOUCH = "s.jointCheck.morning = (v === '1');\n  touch(s);";
+{
+  const r = {};
+  let threw = null;
+  try {
+    const m = jnMutant(JN5_TOUCH, "s.jointCheck.morning = (v === '1');");
+    r.changed = m.changed;
+    m.a.DB = populatedDB(m.a);
+    m.a.DB.routineMode = '4day';
+    const out = jn5Answer(m.a, '1');
+    r.local = jn5Row(out.local, 'jn-y') && jn5Row(out.local, 'jn-y').jointCheck;
+    r.mtime = jn5Row(out.local, 'jn-y') && jn5Row(out.local, 'jn-y').mtime;
+    r.once = jn5Row(out.once, 'jn-y') && jn5Row(out.once, 'jn-y').jointCheck;
+  } catch(e){ threw = e.message; }
+  ok("JNT-04 mutant: without setMorningCheck's touch(), the row keeps mtime 1000 and the newer stale copy wins the tie, losing the morning answer",
+     !threw && r.changed === true && canon(r.local) === canon({ knee: 2, morning: true }) && r.mtime === 1000
+     && canon(r.once) === canon({ knee: 2 }), { threw, r });
+}
+{
+  const a = jnApp();
+  const f = a.__sandbox.setMorningCheck;
+  const src = typeof f === 'function' ? Function.prototype.toString.call(f) : '';
+  const stripComments = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+  const pushers = Object.keys(a.__sandbox).filter(k => {
+    const g = a.__sandbox[k];
+    if(typeof g !== 'function') return false;
+    const s = stripComments(Function.prototype.toString.call(g));
+    return /\bDB\.draft\b/.test(s) && /(?<![\w.$])save\(\)/.test(s);
+  }).sort();
+  ok('JNT-04 draft-free: setMorningCheck exists, its source (comments included) never names DB.draft, and the draft pushers are still exactly exPick, finishWorkout and pickEx',
+     typeof f === 'function' && !/DB\.draft/.test(src) && canon(pushers) === canon(DRAFT_PUSHERS), { type: typeof f, pushers });
+}
+
 /* Every async block must settle before the summary prints or the process exits; asyncBlock()
    already turns a throw or a timeout into a FAIL, so Promise.all here never rejects. */
 Promise.all(pendingAsync).then(async () => {

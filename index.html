@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-fJLZRpePB5sM6oHtSvKsFJOBxwBoJOtmN2536XqC/Bk=' https://www.gstatic.com/firebasejs/10.14.1/ https://apis.google.com/js/api.js https://apis.google.com/_/scs/abc-static/; connect-src https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://api.open-meteo.com https://geocoding-api.open-meteo.com; frame-src https://ppl-tracker-a1d87.firebaseapp.com/__/auth/; img-src 'self' data:; style-src 'self' 'unsafe-inline'; manifest-src blob:; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Rf6vbIceqiNa63Nsi2H+Sbx3MJ3ehcVVWL3ckp3Ef2E=' https://www.gstatic.com/firebasejs/10.14.1/ https://apis.google.com/js/api.js https://apis.google.com/_/scs/abc-static/; connect-src https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://api.open-meteo.com https://geocoding-api.open-meteo.com; frame-src https://ppl-tracker-a1d87.firebaseapp.com/__/auth/; img-src 'self' data:; style-src 'self' 'unsafe-inline'; manifest-src blob:; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -2086,6 +2086,15 @@ function viewToday(){
     : [cWeighIn, cWeather, cLawn, cWorkout, cTodo, cMobility, cDo, cCardio, cJournal];
   else if(part==='afternoon') order=[cWorkout, cTodo, cDo, cMobility, cLawn, cCardio, cWeather, cWeighIn, cJournal];
   else order=[cJournal, cTodo, cMobility, cWeek, cLawn, cDo, cCardio, cWorkout, cWeighIn];
+  /* S7: the day after a Joints session. Unanswered, it follows the weigh-in while the weigh-in leads the
+     morning and comes first otherwise; answered, it drops to the end, done and out of the way. */
+  const jms = jointMorningSession();
+  if(jms){
+    const cJointCheck = jointMorningCardHTML(jms);
+    if(typeof cleanJointCheck(jms.jointCheck, true).morning === 'boolean') order.push(cJointCheck);
+    else if(part==='morning' && !weighedIn) order.splice(1, 0, cJointCheck);
+    else order.unshift(cJointCheck);
+  }
 
   /* Glance line — the day's answer at a glance: what routine, will it rain, what's still open.
      The workout segment follows the card: silent on a rest day rather than announcing a session
@@ -2511,6 +2520,55 @@ function jointCheckCardHTML(){
       </div></div>
       ${hint}
     </div>`;
+}
+/* S7 (JNT-04, D-07): the next-morning question asks about yesterday's latest live, non-skipped Joints
+   session, judged by its date in local time; of two that share the date, the later endedAt wins. It
+   shows only that one day, so a missed morning simply stays unanswered. A session without a usable id
+   cannot be answered, so it draws no card. */
+function jointMorningSession(){
+  const y = new Date(); y.setDate(y.getDate()-1);
+  const iso = y.toLocaleDateString('en-CA');
+  let best = null;
+  liveSessions().forEach(s=>{
+    if(!s || s.date !== iso || s.skipped || typeof s.id !== 'string' || !s.id) return;
+    if(typeof s.workout !== 'string' || !Object.prototype.hasOwnProperty.call(PROGRAM, s.workout) || PROGRAM[s.workout].group !== 'joints') return;
+    if(!best || (+s.endedAt||0) >= (+best.endedAt||0)) best = s;
+  });
+  return best;
+}
+/* The S7 card (UI-SPEC S7): the question until it is answered, then the logged line and Change answer,
+   whose data-v is the opposite answer. The answer is read through cleanJointCheck, so a damaged
+   jointCheck simply reads as unanswered. */
+function jointMorningCardHTML(s){
+  const m = cleanJointCheck(s.jointCheck, true).morning;
+  if(typeof m === 'boolean') return `<div class="card">
+      ${kicker('Joints day · next morning')}
+      <p style="font-size:12px;line-height:1.5;margin-top:4px">${m ? 'Back to normal — logged.' : 'Not back to normal yet — ease off whatever still hurts next Joints day.'} <button class="coach-btn" data-action="setMorningCheck" data-id="${esc(s.id)}" data-v="${esc(m ? '0' : '1')}">Change answer</button></p>
+    </div>`;
+  return `<div class="card">
+      ${kicker('Joints day · next morning')}
+      <div style="font-weight:700;margin-top:4px">Back to normal this morning?</div>
+      <p class="muted" style="font-size:12px;line-height:1.5;margin-top:4px">Knee, elbow, wrist and low back, after yesterday’s Joints day.</p>
+      <div class="row" style="gap:8px;margin-top:16px">
+        <button class="btn btn-ghost" style="flex:1" data-action="setMorningCheck" data-id="${esc(s.id)}" data-v="0">Not yet</button>
+        <button class="btn" style="flex:1" data-action="setMorningCheck" data-id="${esc(s.id)}" data-v="1">Yes, back to normal</button>
+      </div>
+    </div>`;
+}
+/* Answer the S7 question on a finished Joints session: '1' stores true, '0' an explicit false (absence
+   never means "off"). Synced data (D-07), so the row is stamped with touch() and persisted with save().
+   An unknown or deleted id, a skipped or non-Joints session, or any other value changes nothing. */
+function setMorningCheck(id, v){
+  if(v !== '0' && v !== '1') return;
+  const s = (DB.sessions||[]).find(z=> z && z.id === id);
+  if(!s || !isLive(s) || s.skipped) return;
+  if(typeof s.workout !== 'string' || !Object.prototype.hasOwnProperty.call(PROGRAM, s.workout) || PROGRAM[s.workout].group !== 'joints') return;
+  if(!s.jointCheck || typeof s.jointCheck !== 'object' || Array.isArray(s.jointCheck)) s.jointCheck = {};
+  s.jointCheck.morning = (v === '1');
+  touch(s);
+  save();
+  toast(v === '1' ? 'Logged: back to normal' : 'Logged: not back to normal');
+  render();
 }
 /* Roll the WEIGHT down into still-empty sets below. Fired on `change` (after the full
    number is entered), weight only — reps are never rolled. Filled cells stay untouched. */
@@ -6143,6 +6201,8 @@ const ACTIONS = {
   setJointPain:     { change: el => setJointPain(el.dataset.area, el.value) },
   fillJointZeros:   { click: () => fillJointZeros() },
   setJointBowled:   { click: el => setJointBowled(el.dataset.v) },
+  /* S7 on Today: the session id and the answer stay strings; setMorningCheck validates both. */
+  setMorningCheck:  { click: el => setMorningCheck(el.dataset.id, el.dataset.v) },
   finishWorkout:    { click: () => finishWorkout() },
   discardWorkout:   { click: () => discardWorkout() },
   /* The extras cards (abs, forearms, dead hang) inside the active workout; their headers and the
