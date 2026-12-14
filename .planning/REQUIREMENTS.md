@@ -116,7 +116,7 @@ Spec: the "Final plan and takeaways" and "For implementation" sections of Ian's 
   "back to normal?". Both are stored on that synced session. "No" is an explicit `false`, and there is no
   new collection.
 
-- [ ] **JNT-05**: The joint day never shows "take sets to failure" advice. Pain of 3 or more, or a "not back
+- [x] **JNT-05**: The joint day never shows "take sets to failure" advice. Pain of 3 or more, or a "not back
   to normal" morning answer, pauses the next joint day's add-weight suggestions and shows a banner saying
   why.
 
@@ -248,7 +248,7 @@ proposed and awaiting Ian's approval.
 | JNT-02 | Phase 11.1 | Complete |
 | JNT-03 | Phase 11.1 | Complete |
 | JNT-04 | Phase 11.1 | Complete |
-| JNT-05 | Phase 11.1 | Pending |
+| JNT-05 | Phase 11.1 | Complete |
 | JNT-06 | Phase 11.1 | Complete |
 | SLP-01 | Phase 12 | Pending |
 | SLP-02 | Phase 12 | Pending |
