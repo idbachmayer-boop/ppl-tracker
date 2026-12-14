@@ -101,21 +101,26 @@ sleep work in this milestone is `SLP`, not `SLEEP`.
 Spec: the "Final plan and takeaways" and "For implementation" sections of Ian's vault note
 `47. Fitness/Joint and Tendon Resilience Day.md`. Decisions are in `11.1-CONTEXT.md`.
 
-- [ ] **JNT-01**: "Joints" is a sixth specialized 4th-day option beside the existing five. It has the
+- [x] **JNT-01**: "Joints" is a sixth specialized 4th-day option beside the existing five. It has the
   spec's slots, with set and rep or second targets, and the medicine-ball throw is off by default.
-- [ ] **JNT-02**: Every slot offers the spec's alternates, so a busy station can be swapped mid-workout.
+
+- [x] **JNT-02**: Every slot offers the spec's alternates, so a busy station can be swapped mid-workout.
   Each alternate keeps its own history and, where the spec differs, its own rep range.
+
 - [ ] **JNT-03**: Per-side exercises log one number per set meaning "each side". The side plank logs
   seconds. Step-down height is logged in cm in the weight field and shown as cm everywhere, export
   included. Neither cm nor seconds ever enters the plate math, e1RM or PRs.
+
 - [ ] **JNT-04**: An optional after-session check on the joint-day workout records pain 0-10 for the knee,
   elbow, wrist and low back, and whether Ian bowled in the last 48 hours. A next-morning Today card records
   "back to normal?". Both are stored on that synced session. "No" is an explicit `false`, and there is no
   new collection.
+
 - [ ] **JNT-05**: The joint day never shows "take sets to failure" advice. Pain of 3 or more, or a "not back
   to normal" morning answer, pauses the next joint day's add-weight suggestions and shows a banner saying
   why.
-- [ ] **JNT-06**: The knee-to-wall, figure-four and supported squat hold stretches join the mobility list
+
+- [x] **JNT-06**: The knee-to-wall, figure-four and supported squat hold stretches join the mobility list
   without changing any past day's daily count or streak.
 
 ### Sleep card and Erase (SLP)
@@ -239,12 +244,12 @@ proposed and awaiting Ian's approval.
 | LAWN-05 | Phase 11 | Complete |
 | LAWN-06 | Phase 11 | Complete |
 | LAWN-07 | Phase 11 | Complete |
-| JNT-01 | Phase 11.1 | Pending |
-| JNT-02 | Phase 11.1 | Pending |
+| JNT-01 | Phase 11.1 | Complete |
+| JNT-02 | Phase 11.1 | Complete |
 | JNT-03 | Phase 11.1 | Pending |
 | JNT-04 | Phase 11.1 | Pending |
 | JNT-05 | Phase 11.1 | Pending |
-| JNT-06 | Phase 11.1 | Pending |
+| JNT-06 | Phase 11.1 | Complete |
 | SLP-01 | Phase 12 | Pending |
 | SLP-02 | Phase 12 | Pending |
 | SLP-03 | Phase 12 | Pending |

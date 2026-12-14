@@ -2,13 +2,13 @@
 gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Training accuracy, lawn & sleep
-current_phase: 11
-current_phase_name: lawn-journal-and-weather-loop
+current_phase: 11.1
+current_phase_name: joint-and-tendon-resilience-day
 status: executing
-stopped_at: Phase 11.1 context gathered
-last_updated: "2026-12-13T20:40:42.672Z"
-last_activity: 2026-11-13
-last_activity_desc: Phase 11 execution started
+stopped_at: Completed 11.1-01-PLAN.md
+last_updated: "2026-12-14T01:17:18.868Z"
+last_activity: 2026-12-13
+last_activity_desc: Phase 11.1 execution started
 progress:
   total_phases: 7
   completed_phases: 3
@@ -24,16 +24,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-11)
 
 **Core value:** The data Ian has already logged must never be lost, corrupted, or resurrected after deletion — every other feature can fail before that one does.
-**Current focus:** Phase 11 — lawn-journal-and-weather-loop
+**Current focus:** Phase 11.1 — joint-and-tendon-resilience-day
 
 ## Current Position
 
-Phase: 11 (lawn-journal-and-weather-loop) — EXECUTING
-Plan: 5 of 5
+Phase: 11.1 (joint-and-tendon-resilience-day) — EXECUTING
+Plan: 2 of 7
 Status: Ready to execute
-Last activity: 2026-11-13 — Phase 11 execution started
+Last activity: 2026-12-13 — Phase 11.1 execution started
 
-Progress: [██████████] 95%
+Progress: [███████░░░] 69%
 
 ## Performance Metrics
 
@@ -117,6 +117,7 @@ Progress: [██████████] 95%
 | Phase 11 P02 | 13 min | 3 tasks | 5 files |
 | Phase 11 P03 | 40min | 3 tasks | 3 files |
 | Phase 11 P04 | 15 min | 3 tasks | 3 files |
+| Phase 11.1 P01 | 255min | 3 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -166,6 +167,10 @@ SUMMARY files under `.planning/milestones/v1.0-phases/`.
 - [Phase 11]: 11-03: forecast values reach waterVerdict only as finite numbers or null (finiteWx), so a gap in the forecast is never a cool or wet day
 - [Phase 11]: Every rain display reads through rainByDate() (liveOf('rainLog'), string date, finite 0..40); the 0.1 inch mark is tested on the stored number before toFixed(2)
 - [Phase 11]: Week in Review lawn tags read lawnLog[day].mowed/.watered === true only; a stored string or number, false, or an override key renders nothing
+- [Phase ?]: 11.1-01: the Joints throw is data slot 6 with optional:true and a draft-only _off; finishWorkout pops trailing _off entries before identity stamping, so an off throw leaves no session or registry trace (A4)
+- [Phase ?]: 11.1-01: bedtime stretches are g:'bedtime' MOBILITY rows (own on-screen section), never g:'stretch', so STRETCH_ITEMS, the /4 count and the streak are unchanged
+- [Phase ?]: 11.1-01: A1/A2/A8 shipped as planned: Dead bug and Bird dog 6-10 via overrides, Spanish squat keeps 6-10, 21 EQUIP_DEFAULTS rows; spellings final (registry ids)
+- [Phase ?]: 11.1-01: merge-golden regenerated: migration 17 seeds the 22 new PROGRAM examples on a pre-17 blob; only the migration 15 replay hash moved, parity unchanged
 
 ### Pending Todos
 
@@ -210,9 +215,9 @@ Items acknowledged and deferred at milestone close on 2026-10-09 (`audit-open` r
 
 ## Session Continuity
 
-Last session: 2026-12-13T15:23:04.976Z
-Stopped at: Phase 11.1 context gathered
-Resume file: .planning/phases/11.1-joint-and-tendon-resilience-day/11.1-CONTEXT.md
+Last session: 2026-12-14T01:17:18.843Z
+Stopped at: Completed 11.1-01-PLAN.md
+Resume file: None
 
 ## Operator Next Steps
 
