@@ -13359,6 +13359,30 @@ const JN_SEC_COLS = 'grid-template-columns:20px 1fr 16px 24px 24px';
   ok('JNT-03 guards (plates): a step-down retyped to barbell still has no plate line',
      !threw && r.isBar === true && r.plates === false, { threw, r });
 }
+/* WR-03 (11.1-REVIEW): repeating the same dose is what the Joints day prescribes, so no station there shows
+   the stall coaching, kinded or not. A Pallof press (no kind) at 15 lb × 10, 10 four times is stalled by the
+   counter's own rule, and its card still shows no Stalled line and no Deload −10% control. The PROG-03/D-06
+   checks above keep the stall hint on the other days. */
+{
+  const r = {};
+  let threw = null;
+  try {
+    const slot = jnApp().PROGRAM[JN].slots.findIndex(s => s.examples.includes('Pallof press'));
+    r.slot = slot;
+    const a = jnApp(b => [-12, -9, -6, -3].forEach((n, k) => jnHist(b, 'jw' + k, n, slot, 'Pallof press', [[15, 10], [15, 10]])));
+    const d = jnStart(a);
+    r.name = d.entries[slot].name;
+    r.kind = a.__sandbox.exKind(d.entries[slot], JN);
+    r.stallCount = a.__sandbox.isStalledSlot('Pallof press', JN, slot);
+    const c = jnCard(a.viewActive(), slot);
+    r.card = c.length > 0;
+    r.stall = c.includes('Stalled');
+    r.deload = controlsIn(c).some(x => x.data.action === 'deloadExercise');
+  } catch(e){ threw = e.message; }
+  ok('JNT-05 WR-03 Joints stall: a Pallof press flat for four Joints days is stalled by the counter, yet its card shows no Stalled line and no Deload −10% control',
+     !threw && r.slot >= 0 && r.name === 'Pallof press' && r.kind === '' && r.stallCount === true && r.card
+     && r.stall === false && r.deload === false, { threw, r });
+}
 {
   let c = '', threw = null;
   try {
