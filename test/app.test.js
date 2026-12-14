@@ -13383,6 +13383,31 @@ const JN_SEC_COLS = 'grid-template-columns:20px 1fr 16px 24px 24px';
      !threw && r.slot >= 0 && r.name === 'Pallof press' && r.kind === '' && r.stallCount === true && r.card
      && r.stall === false && r.deload === false, { threw, r });
 }
+/* WR-04 (11.1-REVIEW): a side plank set can keep a weight the card hides (the slot was switched from a
+   weighted exercise). Last time was a 45 s hold; this time the set carries a hidden 30, heavier than the
+   25 hidden last time. The badge and the rep aim must read the seconds alone, exactly as with no weight. */
+{
+  const r = {};
+  let threw = null;
+  try {
+    const slot = jnApp().PROGRAM[JN].slots.findIndex(s => s.examples.includes('Side plank'));
+    const a = jnApp(b => jnHist(b, 'jh1', -3, slot, 'Side plank', [[25, 45]]));
+    const d = jnStart(a);
+    r.name = d.entries[slot].name;
+    const st = d.entries[slot].sets[0];
+    const at = (w, reps) => { st.w = w; st.r = reps; return [a.setStatus(slot, 0)[0], a.__sandbox.repHint(slot, 0)]; };
+    r.hidden = { under: at('30', '20'), tie: at('30', '45'), beat: at('30', '50') };
+    r.blank = { under: at('', '20'), tie: at('', '45'), beat: at('', '50') };
+    /* Guard: a step height is still compared, so a higher step with fewer reps beats last time. */
+    const b = jnApp(x => jnHist(x, 'jh2', -3, 0, 'Step-down', [[8, 10]]));
+    const db = jnStart(b);
+    db.entries[0].sets[0].w = '10'; db.entries[0].sets[0].r = '8';
+    r.higherStep = b.setStatus(0, 0)[0];
+  } catch(e){ threw = e.message; }
+  ok('JNT-03 WR-04 hidden weight: a side plank with a hidden heavier weight gets no ✓ for a 20 s hold after 45 s, = at 45 s, ✓ at 50 s, and the same rep aim as with no weight at all, while a higher step at 10 cm × 8 still beats 8 cm × 10',
+     !threw && r.name === 'Side plank' && r.hidden.under[0] !== '✓' && r.hidden.tie[0] === '=' && r.hidden.beat[0] === '✓'
+     && canon(r.hidden) === canon(r.blank) && r.higherStep === '✓', { threw, r });
+}
 {
   let c = '', threw = null;
   try {

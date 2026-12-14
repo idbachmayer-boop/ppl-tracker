@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-jLW9tA6YkS65p86os4MsPQe1eZRFvOKepo465Na/BdY=' https://www.gstatic.com/firebasejs/10.14.1/ https://apis.google.com/js/api.js https://apis.google.com/_/scs/abc-static/; connect-src https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://api.open-meteo.com https://geocoding-api.open-meteo.com; frame-src https://ppl-tracker-a1d87.firebaseapp.com/__/auth/; img-src 'self' data:; style-src 'self' 'unsafe-inline'; manifest-src blob:; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-xMshLC8hzxPMxhHyom4gq+aQGDrJdmvEvKwFfTnm6xg=' https://www.gstatic.com/firebasejs/10.14.1/ https://apis.google.com/js/api.js https://apis.google.com/_/scs/abc-static/; connect-src https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://api.open-meteo.com https://geocoding-api.open-meteo.com; frame-src https://ppl-tracker-a1d87.firebaseapp.com/__/auth/; img-src 'self' data:; style-src 'self' 'unsafe-inline'; manifest-src blob:; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1472,10 +1472,14 @@ function addWeightInfo(workout, slotIndex, name, who){
   const noLoadKind = exKind(eq, workout) !== '';
   return { allTop:v.allTop, lastW:v.lastW, newW: (noLoadKind || step == null) ? null : floor + ladderStep(eq, floor), hasLoad:v.hasLoad };
 }
-/* Per-set "beat last time" badge: ✓ beat, = tied, '' under (compared at the matched weight). */
-function badgeState(st, t){
+/* Per-set "beat last time" badge: ✓ beat, = tied, '' under (compared at the matched weight). A hold in
+   seconds (`kind` 'sec') compares the seconds alone: its `w` is hidden on the card, and a slot switched to
+   Side plank can keep the weight from the exercise before, which must never read as beating last time
+   (11.1-REVIEW WR-04). */
+function badgeState(st, t, kind){
   if(!t || st.r==='') return ['',''];
-  const cw=st.w===''?0:+st.w, tw=t.w===''?0:+t.w, cr=+st.r, tr=+t.r;
+  const sec = kind === 'sec';
+  const cw=sec||st.w===''?0:+st.w, tw=sec||t.w===''?0:+t.w, cr=+st.r, tr=+t.r;
   if(cw>tw || (cw===tw && cr>tr)) return ['✓','beat'];
   if(cw===tw && cr===tr) return ['=','tie'];
   return ['',''];
@@ -1484,11 +1488,13 @@ function badgeState(st, t){
    the ✓/= badge and rep hint go quiet rather than comparing you against a different lift. */
 function targetSet(i,k){ const ref=lastRealEntry(DB.draft.workout,i,DB.draft.entries[i].name); if(!ref) return null; return ref.entry.sets.filter(x=>!x.skipped && x.r!=='')[k]||null; }
 /* Rep aim shown as the input placeholder: fresh weight (moved up) → range bottom; last set was at the
-   top → match with "=" (don't blow past the cap); otherwise beat last with "≥". */
+   top → match with "=" (don't blow past the cap); otherwise beat last with "≥". A hold in seconds has no
+   weight to move up, whatever hidden `w` its set keeps from a switched slot (WR-04). */
 function repHint(i,k){
   const entry=DB.draft.entries[i], rng=effRange(PROGRAM[DB.draft.workout].slots[i], entry.name), tgt=targetSet(i,k);
   if(!tgt) return '≥'+rng.lo;
-  const curW=entry.sets[k].w===''?null:+entry.sets[k].w, lastW=tgt.w===''?0:+tgt.w;
+  const sec = exKind(entry, DB.draft.workout) === 'sec';
+  const curW=sec||entry.sets[k].w===''?null:+entry.sets[k].w, lastW=sec||tgt.w===''?0:+tgt.w;
   if(curW!=null && curW>lastW) return '≥'+rng.lo;   // moved up in weight → restart at the bottom of the range
   const last=+tgt.r;
   if(last>=rng.hi) return '='+rng.hi;               // last set was at the top → match it, don't exceed the cap
@@ -1506,7 +1512,7 @@ function setStatus(i,k){
   const range = r>rng.hi ? 'over' : r<rng.lo ? 'under' : '';
   const rangeNote = range==='over' ? ` (over the ${rng.lo}–${rng.hi} target)`
                   : range==='under' ? ` (still under the ${rng.lo}${rng.hi!==rng.lo?'–'+rng.hi:''} target)` : '';
-  const tgt=targetSet(i,k), [glyph,cls]=badgeState(st, tgt);
+  const tgt=targetSet(i,k), [glyph,cls]=badgeState(st, tgt, exKind(DB.draft.entries[i], DB.draft.workout));
   if(glyph){
     const was = tgt ? fmtSetFor(DB.draft.entries[i], tgt.w, tgt.r, DB.draft.workout) : '';
     return [glyph, range || cls, (cls==='beat'?'Beat last time':'Matched last time') + (was?` (${was})`:'') + rangeNote];
