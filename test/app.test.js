@@ -13683,13 +13683,19 @@ const jn3Cells = (rows, name) => rows.filter(x => x.exercise === name).map(x => 
   let threw = null;
   try {
     const a = jnApp();
+    /* The Pallof press picked into a PUSH slot is a main entry on another day: the day gate, not the
+       main-entry test, is what keeps its reps plain. */
     const s = { id: 'jQ', workout: 'PUSH 1', date: dayOff(-2), endedAt: 280,
-      entries: [{ name: 'Barbell bench press', sets: [{ w: '135', r: '8', skipped: false }] }],
+      entries: [{ name: 'Barbell bench press', sets: [{ w: '135', r: '8', skipped: false }] },
+                { name: 'Pallof press', sets: [{ w: '15', r: '10', skipped: false }] }],
       extras: { abs: { name: 'Dead bug', sets: [{ w: '0', r: '10', skipped: false }] } } };
-    r.cells = jn3Cells(a.sessionRows(s), 'Dead bug');
+    const rows = a.sessionRows(s);
+    r.cells = jn3Cells(rows, 'Dead bug');
+    r.pallof = jn3Cells(rows, 'Pallof press');
   } catch(e){ threw = e.message; }
-  ok("JNT-03 export scope: the abs accessory 'Dead bug' on a PUSH day exports plain reps '10'",
-     !threw && JSON.stringify(r.cells) === JSON.stringify([['0', '10']]), { threw, r });
+  ok("JNT-03 export scope: off the Joints day the abs 'Dead bug' and a Pallof press picked into a PUSH slot export plain reps",
+     !threw && JSON.stringify(r.cells) === JSON.stringify([['0', '10']]) && JSON.stringify(r.pallof) === JSON.stringify([['15', '10']]),
+     { threw, r });
 }
 {
   const r = {};
