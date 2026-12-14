@@ -255,12 +255,12 @@ his joints felt, so the next session backs off instead of adding weight when som
   6. Three new stretches appear in Core & mobility, and no past day's stretch count or streak changes
      (JNT-06).
 
-**Plans:** 7 plans
+**Plans:** 1/7 plans executed
 
 Plans:
 **Wave 1**
 
-- [ ] 11.1-01-PLAN.md — The Joints day, its alternates, the off-by-default throw, and the bedtime stretches (JNT-01, JNT-02, JNT-06)
+- [x] 11.1-01-PLAN.md — The Joints day, its alternates, the off-by-default throw, and the bedtime stretches (JNT-01, JNT-02, JNT-06)
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
