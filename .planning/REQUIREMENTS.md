@@ -111,7 +111,7 @@ Spec: the "Final plan and takeaways" and "For implementation" sections of Ian's 
   seconds. Step-down height is logged in cm in the weight field and shown as cm everywhere, export
   included. Neither cm nor seconds ever enters the plate math, e1RM or PRs.
 
-- [ ] **JNT-04**: An optional after-session check on the joint-day workout records pain 0-10 for the knee,
+- [x] **JNT-04**: An optional after-session check on the joint-day workout records pain 0-10 for the knee,
   elbow, wrist and low back, and whether Ian bowled in the last 48 hours. A next-morning Today card records
   "back to normal?". Both are stored on that synced session. "No" is an explicit `false`, and there is no
   new collection.
@@ -247,7 +247,7 @@ proposed and awaiting Ian's approval.
 | JNT-01 | Phase 11.1 | Complete |
 | JNT-02 | Phase 11.1 | Complete |
 | JNT-03 | Phase 11.1 | Complete |
-| JNT-04 | Phase 11.1 | Pending |
+| JNT-04 | Phase 11.1 | Complete |
 | JNT-05 | Phase 11.1 | Pending |
 | JNT-06 | Phase 11.1 | Complete |
 | SLP-01 | Phase 12 | Pending |

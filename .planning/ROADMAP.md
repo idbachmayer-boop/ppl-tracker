@@ -255,7 +255,7 @@ his joints felt, so the next session backs off instead of adding weight when som
   6. Three new stretches appear in Core & mobility, and no past day's stretch count or streak changes
      (JNT-06).
 
-**Plans:** 3/7 plans executed
+**Plans:** 4/7 plans executed
 
 Plans:
 **Wave 1**
@@ -272,7 +272,7 @@ Plans:
 
 **Wave 4** *(blocked on Wave 3 completion)*
 
-- [ ] 11.1-04-PLAN.md — The after-session check (pain ×4, bowled) stored on the synced session (JNT-04)
+- [x] 11.1-04-PLAN.md — The after-session check (pain ×4, bowled) stored on the synced session (JNT-04)
 
 **Wave 5** *(blocked on Wave 4 completion)*
 

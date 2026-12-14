@@ -5,15 +5,15 @@ milestone_name: Training accuracy, lawn & sleep
 current_phase: 11.1
 current_phase_name: joint-and-tendon-resilience-day
 status: executing
-stopped_at: Completed 11.1-03-PLAN.md
-last_updated: "2026-12-14T01:49:13.117Z"
+stopped_at: Completed 11.1-04-PLAN.md
+last_updated: "2026-12-14T02:03:05.146Z"
 last_activity: 2026-12-13
 last_activity_desc: Phase 11.1 execution started
 progress:
   total_phases: 7
   completed_phases: 3
   total_plans: 26
-  completed_plans: 21
+  completed_plans: 22
   percent: 43
 ---
 
@@ -29,11 +29,11 @@ See: .planning/PROJECT.md (updated 2026-11-11)
 ## Current Position
 
 Phase: 11.1 (joint-and-tendon-resilience-day) — EXECUTING
-Plan: 4 of 7
+Plan: 5 of 7
 Status: Ready to execute
 Last activity: 2026-12-13 — Phase 11.1 execution started
 
-Progress: [████████░░] 81%
+Progress: [█████████░] 85%
 
 ## Performance Metrics
 
@@ -120,6 +120,7 @@ Progress: [████████░░] 81%
 | Phase 11.1 P01 | 255min | 3 tasks | 5 files |
 | Phase 11.1 P02 | 12min | 3 tasks | 3 files |
 | Phase 11.1 P03 | 14min | 3 tasks | 3 files |
+| Phase 11.1 P04 | 15min | 3 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -179,6 +180,9 @@ SUMMARY files under `.planning/milestones/v1.0-phases/`.
 - [Phase ?]: 11.1-03: a side plank's export weight cell is blank whatever w holds, since a switched slot can leave a hidden weight
 - [Phase ?]: 11.1-03: History adds each side / each leg only after real set text on a Joints-day main entry
 - [Phase ?]: 11.1-03: the export rewrites a reps cell only for a kinded or per-side exercise, so other rows keep their stored value
+- [Phase ?]: 11.1-04: cleanJointCheck is the one reader of session.jointCheck; it reads own properties only and returns a new object of valid parts (areas 0-10 integers, booleans)
+- [Phase ?]: 11.1-04: finishWorkout carries jointCheck.morning from the stored row, read before the row is dropped, so a morning answer given while an edit is open survives the re-save
+- [Phase ?]: 11.1-04: pruneDeleted also clears a 30-day-old deleted row that has a jointCheck but already-empty entries
 
 ### Pending Todos
 
@@ -223,8 +227,8 @@ Items acknowledged and deferred at milestone close on 2026-10-09 (`audit-open` r
 
 ## Session Continuity
 
-Last session: 2026-12-14T01:49:13.088Z
-Stopped at: Completed 11.1-03-PLAN.md
+Last session: 2026-12-14T02:03:05.122Z
+Stopped at: Completed 11.1-04-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
