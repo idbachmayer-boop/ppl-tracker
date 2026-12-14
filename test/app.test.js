@@ -14488,6 +14488,20 @@ const JN5_HOSTILE_ID = 'j"><img src=x>';
   const r = {};
   let threw = null;
   try {
+    /* A card whose data-id could never find its session again (a number, an empty or a missing id)
+       would be a question nobody can answer, so none is drawn. */
+    r.cases = [42, '', null].map(id => {
+      const a = jnApp(x => jn5Add(x, 'tmp', { id }));
+      return a.viewToday().includes(JN5_Q);
+    });
+  } catch(e){ threw = e.message; }
+  ok('JNT-04 unusable id: yesterday\'s Joints session with a numeric, empty or missing id draws no card',
+     !threw && canon(r.cases) === canon([false, false, false]), { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
     r.cases = ['x', ['morning'], { morning: 'yes' }, { morning: 1 }].map(jc => {
       const a = jnApp(x => jn5Add(x, 'jn-h', { jointCheck: jc }));
       const html = a.viewToday();
