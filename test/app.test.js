@@ -5373,7 +5373,17 @@ function f2Corpus(){
     [['Today: workout in progress (Resume)', a => { a.DB.draft = fullDraft(a, 'PUSH 1'); }],
      ['Today: workout day, fixed next workout', null],
      ['Today: 4-day mode, Specialized next', a => f2SeedSpecialized(a)],
-     ['Today: evening order (week card)', a => f2Evening(a)]].forEach(([label, seed]) => {
+     ['Today: evening order (week card)', a => f2Evening(a)],
+     /* 11.1-05: the S7 next-morning card, open and answered (the literal workout name: JN is
+        declared further down the file) */
+     ["Today: yesterday's Joints session, morning check open", a => {
+       a.DB.sessions.push({ id: 'jn-f2', workout: 'SPECIALIZED — JOINTS', date: dayOff(-1), endedAt: 9, extras: {},
+         entries: [{ name: 'Pallof press', sets: [{ w: '15', r: '10', skipped: false }] }] });
+       a.__sandbox.sortSessions(); }],
+     ["Today: yesterday's Joints session, morning check answered", a => {
+       a.DB.sessions.push({ id: 'jn-f2', workout: 'SPECIALIZED — JOINTS', date: dayOff(-1), endedAt: 9, extras: {},
+         jointCheck: { knee: 2, morning: false }, entries: [{ name: 'Pallof press', sets: [{ w: '15', r: '10', skipped: false }] }] });
+       a.__sandbox.sortSessions(); }]].forEach(([label, seed]) => {
       const a = loadApp(APP_PATH);
       try { a.DB = populatedDB(a); if(seed) seed(a); a.go('today'); } catch(e){ /* the checks read whatever rendered */ }
       out.push({ label, html: appHtml(a) });
@@ -14317,6 +14327,200 @@ const JN5_TOUCH = "s.jointCheck.morning = (v === '1');\n  touch(s);";
   }).sort();
   ok('JNT-04 draft-free: setMorningCheck exists, its source (comments included) never names DB.draft, and the draft pushers are still exactly exPick, finishWorkout and pickEx',
      typeof f === 'function' && !/DB\.draft/.test(src) && canon(pushers) === canon(DRAFT_PUSHERS), { type: typeof f, pushers });
+}
+/* This instance's clock at 08:00 Chicago on the frozen calendar day (the morning card order), built
+   the same way as f2Evening. */
+function jnMorning(a){
+  const ms = Date.parse('2026-08-07T13:00:00Z'), Base = a.__sandbox.Date;
+  function Morning(...args){
+    if(!new.target) return new Base(ms).toString();
+    return args.length ? new Base(...args) : new Base(ms);
+  }
+  Morning.prototype = Base.prototype;
+  Morning.now = () => ms; Morning.parse = Base.parse; Morning.UTC = Base.UTC;
+  a.__sandbox.Date = Morning;
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = loadApp(APP_PATH);
+    a.DB = a.blank();
+    jn5Add(a, 'jn-y');
+    jnMorning(a);
+    const cards = jn5Cards(a.viewToday());
+    r.count = cards.length;
+    r.first = (cards[0] || '').includes('Morning weigh-in');
+    r.second = (cards[1] || '').includes(JN5_Q);
+    r.rest = cards.slice(2).every(c => !c.includes(JN5_Q) && !c.includes('Morning weigh-in'));
+  } catch(e){ threw = e.message; }
+  ok('JNT-04 placement (morning, not weighed): Morning weigh-in leads, the S7 question comes right after it, before every other card',
+     !threw && r.count > 2 && r.first && r.second && r.rest, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp(x => jn5Add(x, 'jn-y'));
+    jnMorning(a);
+    const html = a.viewToday(), cards = jn5Cards(html);
+    r.first = (cards[0] || '').includes(JN5_Q);
+    r.weighLast = /weigh-in/i.test(cards[cards.length - 1] || '');
+    r.beforeWorkout = html.indexOf(JN5_Q) < html.indexOf('data-action="startWorkout"');
+  } catch(e){ threw = e.message; }
+  ok('JNT-04 placement (morning, weighed): once both are weighed in, the S7 question is the first card, ahead of the weather and workout cards',
+     !threw && r.first && r.weighLast && r.beforeWorkout, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp(x => jn5Add(x, 'jn-y'));
+    f2Evening(a);
+    const cards = jn5Cards(a.viewToday());
+    r.first = (cards[0] || '').includes(JN5_Q);
+    r.second = (cards[1] || '').includes('What did you do today?');
+  } catch(e){ threw = e.message; }
+  ok('JNT-04 placement (evening): the S7 question is still asked all evening, first, ahead of "What did you do today?"',
+     !threw && r.first && r.second, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp(x => jn5Add(x, 'jn-y', { jointCheck: { morning: true } }));
+    const cards = jn5Cards(a.viewToday());
+    r.last = (cards[cards.length - 1] || '').includes(JN5_YES);
+    r.before = (cards[cards.length - 2] || '').includes('What did you do today?');
+    r.once = cards.filter(c => c.includes('Joints day · next morning')).length;
+  } catch(e){ threw = e.message; }
+  ok('JNT-04 answered placement: once answered, the S7 card moves after "What did you do today?" to the end of Today',
+     !threw && r.last && r.before && r.once === 1, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp(x => { jn5Add(x, 'jn-b', { endedAt: 20 }); jn5Add(x, 'jn-a', { endedAt: 10, jointCheck: { knee: 1 } }); });
+    r.ctrls = jn5Ctrls(a.viewToday());
+    r.tapped = jn5Tap(a, 'jn-b', '1');
+    r.b = jn5Row(a.DB, 'jn-b').jointCheck;
+    r.a = jn5Row(a.DB, 'jn-a').jointCheck;
+    r.aMtime = jn5Row(a.DB, 'jn-a').mtime;
+  } catch(e){ threw = e.message; }
+  ok('JNT-04 two sessions: with two Joints sessions yesterday the card asks about the later one (endedAt 20), and answering it leaves the other untouched',
+     !threw && canon(r.ctrls) === canon([{ id: 'jn-b', v: '0' }, { id: 'jn-b', v: '1' }]) && r.tapped
+     && canon(r.b) === canon({ morning: true }) && canon(r.a) === canon({ knee: 1 }) && r.aMtime === 1000, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const shows = seed => { const a = jnApp(seed); return a.viewToday().includes(JN5_Q); };
+    r.twoDays = shows(x => jn5Add(x, 'jn-2', { date: dayOff(-2) }));
+    r.skipped = shows(x => jn5Add(x, 'jn-s', { skipped: true, entries: [] }));
+    r.deleted = shows(x => jn5Add(x, 'jn-d', { deletedAt: 5 }));
+    r.pull = shows(x => jn5Add(x, 'p-y', { workout: 'PULL 1', entries: [{ name: 'Pull-up', sets: [{ w: '0', r: '8', skipped: false }] }] }));
+    r.today = shows(x => jn5Add(x, 'jn-t', { date: dayOff(0) }));
+    r.noCheck = shows(x => jn5Add(x, 'jn-n'));
+  } catch(e){ threw = e.message; }
+  ok('JNT-04 no card: a Joints session two days ago or today, a skipped or deleted one, or a Pull day yesterday asks nothing; yesterday\'s Joints session without a check still asks',
+     !threw && !r.twoDays && !r.skipped && !r.deleted && !r.pull && !r.today && r.noCheck, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp(x => {
+      jn5Add(x, 'jn-y');
+      jn5Add(x, 'jn-d', { deletedAt: 5 });
+      jn5Add(x, 'jn-s', { skipped: true, entries: [] });
+      jn5Add(x, 'p-y', { workout: 'PULL 1', entries: [{ name: 'Pull-up', sets: [{ w: '0', r: '8', skipped: false }] }] });
+    });
+    const spy = spyPushes(a);
+    const before = canon(a.DB.sessions);
+    const f = a.__sandbox.setMorningCheck;
+    [['nope', '1'], ['jn-d', '1'], ['jn-y', '2'], ['jn-y', 1], ['jn-y', undefined], ['p-y', '1'], ['jn-s', '1'], [undefined, '1']]
+      .forEach(([id, v]) => f(id, v));
+    r.same = canon(a.DB.sessions) === before;
+    r.pushes = spy.n;
+    jn5Row(a.DB, 'jn-y').deletedAt = 7;
+    r.gone = !a.viewToday().includes(JN5_Q);
+  } catch(e){ threw = e.message; }
+  ok('JNT-04 refusals: an unknown, deleted or skipped id, a Pull session, or a value other than \'0\'/\'1\' changes no session and pushes nothing; a deleted session\'s card is gone on the next render',
+     !threw && r.same && r.pushes === 0 && r.gone, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp(x => jn5Add(x, 'jn-y', { jointCheck: { morning: true } }));
+    a.go('today');
+    r.tapped = jn5Tap(a, 'jn-y', '0');
+    const row = jn5Row(a.DB, 'jn-y');
+    r.explicit = row.jointCheck.morning === false;
+    r.toast = jn5Toast(a);
+    const html = jn5Html(a);
+    r.text = html.includes(JN5_NO);
+    r.ctrls = jn5Ctrls(html);
+    r.label = /data-action="setMorningCheck"[^>]*>Change answer<\/button>/.test(html);
+  } catch(e){ threw = e.message; }
+  ok('JNT-04 change answer: from back to normal, Change answer stores an explicit false, toasts, and the card reads the not-yet line with Change answer (1)',
+     !threw && r.tapped && r.explicit && r.toast === 'Logged: not back to normal' && r.text && r.label
+     && canon(r.ctrls) === canon([{ id: 'jn-y', v: '1' }]), { threw, r });
+}
+const JN5_HOSTILE_ID = 'j"><img src=x>';
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp(x => jn5Add(x, JN5_HOSTILE_ID));
+    const html = a.viewToday();
+    r.raw = html.includes('"><img');
+    r.ids = jn5Ctrls(html).map(c => c.id);
+    r.tapped = jn5Tap(a, JN5_HOSTILE_ID, '1');
+    r.jc = jn5Row(a.DB, JN5_HOSTILE_ID).jointCheck;
+  } catch(e){ threw = e.message; }
+  ok('JNT-04 hostile id: a session id carrying markup is escaped into the double-quoted data-id, decodes back to the exact id, and answers that session',
+     !threw && !r.raw && r.ids.length === 2 && r.ids.every(i => i === JN5_HOSTILE_ID) && r.tapped && canon(r.jc) === canon({ morning: true }), { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    r.cases = ['x', ['morning'], { morning: 'yes' }, { morning: 1 }].map(jc => {
+      const a = jnApp(x => jn5Add(x, 'jn-h', { jointCheck: jc }));
+      const html = a.viewToday();
+      const tapped = jn5Tap(a, 'jn-h', '1');
+      return { q: html.includes(JN5_Q), tapped, jc: jn5Row(a.DB, 'jn-h').jointCheck };
+    });
+  } catch(e){ threw = e.message; }
+  ok('JNT-04 hostile jointCheck: a string, an array or a non-boolean morning renders the unanswered card without throwing, and answering stores a clean morning true',
+     !threw && r.cases.length === 4 && r.cases.every(c => c.q && c.tapped && c.jc && c.jc.morning === true)
+     && canon(r.cases[0].jc) === canon({ morning: true }) && canon(r.cases[1].jc) === canon({ morning: true }), { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp(x => { jn5Add(x, 'jn-2', { date: dayOff(-2), jointCheck: { knee: 1 } }); jn5Add(x, 'jn-3', { date: dayOff(-3) }); });
+    const spy = spyPushes(a);
+    a.go('today'); a.viewToday();
+    jnMorning(a); a.viewToday();
+    f2Evening(a); a.viewToday();
+    const two = jn5Row(a.DB, 'jn-2'), three = jn5Row(a.DB, 'jn-3');
+    r.two = two.jointCheck; r.three = 'jointCheck' in three; r.mtimes = [two.mtime, three.mtime]; r.pushes = spy.n;
+  } catch(e){ threw = e.message; }
+  ok('JNT-04 missed morning: Today never records an answer Ian did not tap; a Joints session from an earlier day keeps no morning answer at all',
+     !threw && canon(r.two) === canon({ knee: 1 }) && r.three === false && canon(r.mtimes) === canon([1000, 1000]) && r.pushes === 0, { threw, r });
+}
+{
+  /* The F2 escape, decode and button checks only cover S7 if these two corpus states really draw it. */
+  const states = f2Corpus().filter(c => c.label.startsWith("Today: yesterday's Joints session"));
+  const open = states[0] ? states[0].html : '', done = states[1] ? states[1].html : '';
+  ok('JNT-04 corpus: the two F2 Today states draw the S7 card, open with both answers and answered with Change answer',
+     states.length === 2 && open.includes(JN5_Q) && jn5Ctrls(open).length === 2
+     && done.includes(JN5_NO) && canon(jn5Ctrls(done)) === canon([{ id: 'jn-f2', v: '1' }]), states.map(c => c.label));
 }
 
 /* Every async block must settle before the summary prints or the process exits; asyncBlock()
