@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-7Vg2KCC7eEmrBYtzPKecBSai4w+l8fCUhl/WVbs6Oks=' https://www.gstatic.com/firebasejs/10.14.1/ https://apis.google.com/js/api.js https://apis.google.com/_/scs/abc-static/; connect-src https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://api.open-meteo.com https://geocoding-api.open-meteo.com; frame-src https://ppl-tracker-a1d87.firebaseapp.com/__/auth/; img-src 'self' data:; style-src 'self' 'unsafe-inline'; manifest-src blob:; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-fJLZRpePB5sM6oHtSvKsFJOBxwBoJOtmN2536XqC/Bk=' https://www.gstatic.com/firebasejs/10.14.1/ https://apis.google.com/js/api.js https://apis.google.com/_/scs/abc-static/; connect-src https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://api.open-meteo.com https://geocoding-api.open-meteo.com; frame-src https://ppl-tracker-a1d87.firebaseapp.com/__/auth/; img-src 'self' data:; style-src 'self' 'unsafe-inline'; manifest-src blob:; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -929,7 +929,7 @@ function softRestore(arr, pred){
    device resurrect the row). Called from save(); cheap, and bounded by the number of dead rows. */
 function pruneDeleted(){
   const cutoff = Date.now() - DELETE_PAYLOAD_KEEP_MS;
-  (DB.sessions||[]).forEach(s=>{ if(s.deletedAt && s.deletedAt<cutoff && s.entries && s.entries.length){ s.entries=[]; s.stairs=null; s.extras={}; s.note=''; } });
+  (DB.sessions||[]).forEach(s=>{ if(s.deletedAt && s.deletedAt<cutoff && ((s.entries && s.entries.length) || 'jointCheck' in s)){ s.entries=[]; s.stairs=null; s.extras={}; s.note=''; delete s.jointCheck; } });
 }
 
 /* ── Local snapshot ring — the undo buffer that was missing when a bad sync wiped 4 days of data.
@@ -5050,6 +5050,16 @@ function sessionSort(a,b){ return a.date===b.date ? ((a.endedAt||0)-(b.endedAt||
    markers, escaping) is Phase 2's job — these hand back raw stored values, one row per exported line,
    with keys in exactly the order of that collection's `columns`. A skipped session is one row, so a
    skipped day is never silently absent (D-04). */
+/* The export's after-session check cell (UI-SPEC S9), or '' when nothing valid is stored. Plain text:
+   mdCell escapes it, so no esc() here. Every value comes out of cleanJointCheck, every word from a map. */
+function jointCheckExportLabel(jc){
+  const c = cleanJointCheck(jc, true), parts = [];
+  const areas = JOINT_AREAS.filter(a=> a in c).map(a=> `${JOINT_WORD[a]} ${c[a]}`);
+  if(areas.length) parts.push(areas.join(', '));
+  if('bowled' in c) parts.push(`bowled in last 48 h: ${c.bowled ? 'yes' : 'no'}`);
+  if('morning' in c) parts.push(`next morning back to normal: ${c.morning ? 'yes' : 'no'}`);
+  return parts.length ? 'After-session check: ' + parts.join('; ') : '';
+}
 function sessionRows(s){
   if(!s || typeof s!=='object') return [];
   if(s.skipped) return [{ date:s.date, workout:s.workout, exercise:'(skipped)', set:null, weight:null, reps:null }];
@@ -5079,6 +5089,9 @@ function sessionRows(s){
   };
   if(Array.isArray(s.entries)) s.entries.forEach(e=>addItem(e, true));
   if(s.extras && typeof s.extras==='object' && !Array.isArray(s.extras)) Object.keys(s.extras).forEach(k=>addItem(s.extras[k], false));
+  /* The after-session check (JNT-04): one row, last, with no set, weight or reps. */
+  const check = jointCheckExportLabel(s.jointCheck);
+  if(check) rows.push({ date:s.date, workout:s.workout, exercise:check, set:null, weight:null, reps:null });
   return rows;
 }
 function hobbyRows(h){

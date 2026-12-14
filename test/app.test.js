@@ -14023,6 +14023,144 @@ const JN4_STORED_ROW = '(DB.sessions||[]).find(z=> z && z.id === d.editRef)';
      !threw && r.changed === true && canon(r.saved) === canon({ knee: 2 }), { threw, r });
 }
 
+const JN4_FULL = () => ({ knee: 4, elbow: 0, wrist: 1, back: 2, bowled: true, morning: false });
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    const fields = a.COLLECTIONS.sessions.columns.map(c => c.field);
+    const full = jn4Stored(a, 'jX1', JN4_FULL(), -3);
+    const rows = a.__sandbox.sessionRows(full);
+    const last = rows[rows.length - 1];
+    r.last = last;
+    r.keys = JSON.stringify(Object.keys(last || {})) === JSON.stringify(fields);
+    r.count = rows.filter(x => String(x.exercise).startsWith('After-session check')).length;
+    const morn = a.__sandbox.sessionRows(jn4Stored(a, 'jX2', { morning: true }, -5));
+    r.morn = morn[morn.length - 1] && morn[morn.length - 1].exercise;
+    r.none = a.__sandbox.sessionRows(jn4Stored(a, 'jX3', undefined, -7)).some(x => String(x.exercise).includes('After-session check'));
+  } catch(e){ threw = e.message; }
+  const label = 'After-session check: knee 4, elbow 0, wrist 1, low back 2; bowled in last 48 h: yes; next morning back to normal: no';
+  ok('JNT-04 export: a Joints session with a check ends in one After-session check row with no set, weight or reps, an unanswered part is left out, and no check means no row',
+     !threw && !!r.last && r.last.exercise === label && r.last.set === null && r.last.weight === null && r.last.reps === null
+     && r.last.workout === JN && r.keys === true && r.count === 1
+     && r.morn === 'After-session check: next morning back to normal: yes' && r.none === false, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    jn4Stored(a, 'jX1', JN4_FULL(), -3);
+    r.md = a.buildMarkdownExport().split('\n').filter(l => l.includes('After-session check: knee 4'));
+  } catch(e){ threw = e.message; }
+  ok("JNT-04 export file: the Markdown export writes the check as one Workouts row whose set, weight and reps cells are '—'",
+     !threw && r.md.length === 1 && /\|\s*—\s*\|\s*—\s*\|\s*—\s*\|\s*$/.test(r.md[0]), { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    const backup = jc => {
+      const s = jnSession('jB1', -3, [{ name: 'Pallof press', sets: [{ w: '15', r: '10', skipped: false }] }]);
+      if(jc !== undefined) s.jointCheck = jc;
+      return JSON.parse(JSON.stringify(Object.assign(a.__sandbox.blank(), { sessions: [s] })));
+    };
+    r.with = a.validateBackup(backup(JN4_FULL()));
+    r.junk = a.validateBackup(backup('x'));
+    r.without = a.validateBackup(backup(undefined));
+  } catch(e){ threw = e.message; }
+  ok('JNT-04 backups: validateBackup accepts a backup with a check, one whose check is junk, and one without any',
+     !threw && r.with === null && r.junk === null && r.without === null, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const m = jnMutant('"SPECIALIZED — JOINTS": { group:"joints"', '"SPECIALIZED — JOINTS (older build)": { group:"joints"');
+    r.changed = m.changed;
+    const a = m.a;
+    a.DB = populatedDB(a);
+    a.DB.routineMode = '4day';
+    const s = jnSession('jO1', -3, [{ name: 'Step-down', sets: [] }, { name: '45° back extension', sets: [] },
+      { name: 'Pallof press', sets: [{ w: '15', r: '10', skipped: false }] }]);
+    s.jointCheck = JN4_FULL();
+    s.mtime = Date.now();
+    a.DB.sessions.push(s);
+    a.__sandbox.sortSessions();
+    const idx = () => a.DB.sessions.findIndex(z => z.id === 'jO1');
+    a.DB.draft = null;
+    a.__sandbox.editSession(idx());
+    r.draft = a.DB.draft;
+    const stale = JSON.parse(JSON.stringify(a.DB));
+    const old = stale.sessions.find(z => z.id === 'jO1');
+    delete old.jointCheck;
+    old.mtime = s.mtime - 60000;
+    stale.updatedAt = (a.DB.updatedAt || 0) + 60000;
+    const merged = a.mergeDB(stale, JSON.parse(JSON.stringify(a.DB)));
+    const mrow = merged.sessions.find(z => z.id === 'jO1');
+    r.merge = mrow && mrow.jointCheck;
+    a.__sandbox.changeSessionDate(idx(), dayOff(-2));
+    r.date = a.DB.sessions[idx()].date === dayOff(-2);
+    r.dated = a.DB.sessions[idx()].jointCheck;
+    const from = a.__sandbox.exEnsure('Pallof press'), into = a.__sandbox.exEnsure('Band Pallof press');
+    a.DB.sessions[idx()].entries[2].exId = from;
+    r.merged = a.__sandbox.exMerge(from, into);
+    r.renamed = a.DB.sessions[idx()].entries[2].name;
+    r.exm = a.DB.sessions[idx()].jointCheck;
+  } catch(e){ threw = e.message; }
+  const want = canon(JN4_FULL());
+  ok('JNT-04 older build: a build without the Joints program refuses to edit the session but keeps its jointCheck through mergeDB, changeSessionDate and exMerge',
+     !threw && r.changed === true && r.draft === null && canon(r.merge) === want && r.date === true && canon(r.dated) === want
+     && r.merged === true && r.renamed === 'Band Pallof press' && canon(r.exm) === want, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    const s = jn4Stored(a, 'jP1', JN4_FULL(), -60);
+    s.deletedAt = Date.now() - 40 * 86400000;
+    const kept = jn4Stored(a, 'jP2', JN4_FULL(), -50);
+    kept.deletedAt = Date.now() - 5 * 86400000;
+    a.__sandbox.pruneDeleted();
+    r.gone = !('jointCheck' in s);
+    r.entries = s.entries.length;
+    r.stub = !!a.DB.sessions.find(z => z.id === 'jP1');
+    r.recent = canon(kept.jointCheck) === canon(JN4_FULL());
+  } catch(e){ threw = e.message; }
+  ok('JNT-04 prune: a Joints session deleted 40 days ago loses its jointCheck with its entries, keeps its stub, and one deleted 5 days ago keeps its check',
+     !threw && r.gone === true && r.entries === 0 && r.stub === true && r.recent === true, { threw, r });
+}
+{
+  const r = { cases: [] };
+  let threw = null;
+  try {
+    [['string', 'x'], ['array', []], ['object', { knee: '<img src=x onerror=alert(1)>', back: 11, bowled: 'yes', morning: 1 }]].forEach(([name, jc], i) => {
+      const a = jnApp();
+      const s = jn4Stored(a, 'jH' + i, jc, -3);
+      const hist = jn3Open(a, s);
+      const rows = a.__sandbox.sessionRows(s);
+      a.DB.draft = null;
+      a.__sandbox.editSession(a.DB.sessions.indexOf(s));
+      const draft = a.DB.draft ? a.DB.draft.jointCheck : 'no draft';
+      const inputs = jn4Inputs(jn4Card(a.viewActive()));
+      r.cases.push({ name,
+        line: hist.includes('Joint check'), img: hist.includes('<img'),
+        row: rows.some(x => String(x.exercise).includes('After-session check')),
+        draft: canon(draft), values: inputs.map(x => x.value) });
+    });
+  } catch(e){ threw = e.message; }
+  ok('JNT-04 hostile: a string, an array or junk values in jointCheck draw no History line, no raw <img, no export row, an empty edit draft and empty inputs',
+     !threw && r.cases.length === 3 && r.cases.every(c => c.line === false && c.img === false && c.row === false
+       && c.draft === canon({}) && JSON.stringify(c.values) === JSON.stringify(['', '', '', ''])), { threw, r });
+}
+{
+  const a = jnApp();
+  ok('JNT-04 schema: the after-session check needs no schema bump, SCHEMA is still 20', a.SCHEMA === 20, a.SCHEMA);
+}
+
 /* Every async block must settle before the summary prints or the process exits; asyncBlock()
    already turns a throw or a timeout into a FAIL, so Promise.all here never rejects. */
 Promise.all(pendingAsync).then(async () => {
