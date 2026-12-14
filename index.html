@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-FspfpLkdwQNU1XVzLwF6qmvokq6zRO7f+tYQU6adV7g=' https://www.gstatic.com/firebasejs/10.14.1/ https://apis.google.com/js/api.js https://apis.google.com/_/scs/abc-static/; connect-src https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://api.open-meteo.com https://geocoding-api.open-meteo.com; frame-src https://ppl-tracker-a1d87.firebaseapp.com/__/auth/; img-src 'self' data:; style-src 'self' 'unsafe-inline'; manifest-src blob:; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-QId77IcqLmmkVFNhINbNR5JrSRThLMr98t618fyLrqY=' https://www.gstatic.com/firebasejs/10.14.1/ https://apis.google.com/js/api.js https://apis.google.com/_/scs/abc-static/; connect-src https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://api.open-meteo.com https://geocoding-api.open-meteo.com; frame-src https://ppl-tracker-a1d87.firebaseapp.com/__/auth/; img-src 'self' data:; style-src 'self' 'unsafe-inline'; manifest-src blob:; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -507,6 +507,10 @@ const GUIDE = [
   { t:"Cardio", b:`<p>Aim for <strong>~150 min/week</strong> of easy, steady-state cardio (fast walking is the top pick) over 2+ sessions, at a pace where you could still hold a conversation. Keep it separate from lifting when you can. Your <strong>stair-stepper finisher</strong> counts toward this.</p>` },
   { t:"Optional add-ons", b:`<p>Not part of the core routine — add if you want:</p><ul><li><strong>Abs:</strong> 3 sets of 8–15 reps, 2–4×/week (machine/cable crunch, weighted sit-up).</li><li><strong>Forearms:</strong> wrist curls, grippers, or rice-bucket work — not right before a workout.</li></ul>` }
 ];
+/* The Joints day's effort and step-back guidance (D-04, D-08; UI-SPEC S3), copied from the approved spec.
+   One const, two readers: the Log screen's "How hard, and when to step back" accordion and the guide's
+   "The Joints day" entry. The app never steps anything back by itself; this is advice Ian reads. */
+const JOINT_GUIDE_HTML = `<p><strong>Effort:</strong> stop with about 4 reps left in week 1, then 2–3. Never to failure on this day.</p><ul><li><strong>Pain 0–2</strong>, clean reps, back to normal next morning: add a rep, or a few seconds.</li><li><strong>Pain 3–4</strong>, not getting worse: repeat the same dose.</li><li><strong>Pain 5 or more</strong>, rising, or still there next morning: lower the load, range, step or sets.</li><li><strong>Sharp or catching pain, new weakness, numbness:</strong> stop that exercise and get seen.</li></ul><p>Skip the throw before a Sunday bowl. Hard week: drop the throw, then go to 1 set. After about four clean weeks, a third set on the step-down and back extension is optional.</p><p>The pain numbers are a tracking convention, not a tested safety line. Change one thing at a time.</p>`;
 
 /* ───────────────────────── Storage ───────────────────────── */
 const KEY = "ppl_tracker_v1";
@@ -2203,7 +2207,10 @@ function viewPicker(){
     ).join('')}
     <p class="muted" style="font-size:12px">Tip: avoid Back the week it lands right after a Pull day — little recovery.</p>` : '';
   const nxtLabel = nxt==='SPECIALIZED' ? 'Specialized (choose your focus)' : nxt;
-  const guideDisplay = GUIDE.map((s,i)=> i===0 && is4Day ? {t:s.t, b:`<p><strong>Push / Pull / Legs</strong>, 4 days a week — 3 fixed days plus a <strong>4th specialized day</strong> you pick fresh each time (Chest & Triceps, Back, Shoulders, Biceps, Legs, or Joints) based on what's lagging, or Joints for knee, back and shoulder resilience. Recommended order: <strong>Push → Legs → Pull → Specialized</strong> (gives the upper body more recovery — avoid picking Back the week it lands right after Pull).</p><p>The 3 fixed days still run on a <strong>2-week cycle</strong> — week 1 uses version 1, week 2 uses version 2. The app rotates you through this automatically and suggests your next session.</p>`} : s);
+  const guideDisplay = GUIDE.map((s,i)=> i===0 && is4Day ? {t:s.t, b:`<p><strong>Push / Pull / Legs</strong>, 4 days a week — 3 fixed days plus a <strong>4th specialized day</strong> you pick fresh each time (Chest & Triceps, Back, Shoulders, Biceps, Legs, or Joints) based on what's lagging, or Joints for knee, back and shoulder resilience. Recommended order: <strong>Push → Legs → Pull → Specialized</strong> (gives the upper body more recovery — avoid picking Back the week it lands right after Pull).</p><p>The 3 fixed days still run on a <strong>2-week cycle</strong> — week 1 uses version 1, week 2 uses version 2. The app rotates you through this automatically and suggests your next session.</p>`}
+    : i===1 && is4Day ? {t:s.t, b: s.b + `<p>The Joints day is the exception: never to failure there. See <strong>The Joints day</strong> below.</p>`} : s);
+  /* The Joints day is a 4-day option only, so its guide entry is too (D-04; UI-SPEC S2). */
+  if(is4Day) guideDisplay.splice(guideDisplay.findIndex(s=> s.t==='How to progress')+1, 0, { t:'The Joints day', b:'<p>About 40–45 minutes with the finisher. One station at a time: all sets of an exercise before moving on.</p>' + JOINT_GUIDE_HTML });
   return `<h1>Pick a workout</h1><p class="subtitle">Suggested next: <strong>${nxtLabel}</strong></p>
     <div style="margin-top:16px">${cards}</div>
     ${specializedSection}
@@ -2439,7 +2446,7 @@ function viewActive(){
     : `<div class="row" style="align-items:flex-start">
         <div>
           <h1><span class="pill ${accClass(g)}">${name}</span></h1>
-          <p class="subtitle">${fmtDate(DB.draft.date)} · beat last by ≥1 rep</p>
+          <p class="subtitle">${fmtDate(DB.draft.date)} · ${g === 'joints' ? 'never to failure' : 'beat last by ≥1 rep'}</p>
         </div>
         <span class="timer-badge" id="session-timer">${fmtDur(Date.now()-(DB.draft.startedAt||Date.now()))}</span>
       </div>`;
@@ -2447,7 +2454,7 @@ function viewActive(){
   const acc = accessoryBlocks(g, name);
   return `
     ${header}
-    <div style="margin-top:16px">${jointBannerHTML(gate)}${acc.warm}${cards}${acc.lifts}${stairsCard}${acc.cooldown}</div>
+    <div style="margin-top:16px">${jointBannerHTML(gate)}${acc.warm}${acc.guide}${cards}${acc.lifts}${stairsCard}${acc.cooldown}</div>
     ${jointCheckCardHTML()}
     <div class="card">
       <div class="muted" style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">Session note</div>
@@ -3792,11 +3799,15 @@ function extraCard(id){
   </div>`;
 }
 function accessoryBlocks(group, workout){
-  const warm = accItem('warmup',`${ph('fire','lead')}Warm-up`, `<p><strong>General:</strong> loosen the major joints (shoulders, wrists, elbows, knees, hips, ankles) until they feel warm. Optional 5–10 min easy treadmill or elliptical.</p><p><strong>First exercise:</strong> ramp up — empty bar → ~50% → ~75% → working sets (use the 🔥 ramp on exercise 1 below).</p>`);
+  /* The Joints day stays light: no empty-bar ramp, and its own guidance accordion after the Warm-up (D-04). */
+  const warm = group === 'joints'
+    ? accItem('warmup',`${ph('fire','lead')}Warm-up`, `<p>5 minutes of easy cardio, then a few hip hinges and shallow step-downs. No ramp: this day stays light.</p>`)
+    : accItem('warmup',`${ph('fire','lead')}Warm-up`, `<p><strong>General:</strong> loosen the major joints (shoulders, wrists, elbows, knees, hips, ankles) until they feel warm. Optional 5–10 min easy treadmill or elliptical.</p><p><strong>First exercise:</strong> ramp up — empty bar → ~50% → ~75% → working sets (use the 🔥 ramp on exercise 1 below).</p>`);
   const lifts = accessoryIdsFor(workout).map(id=>extraCard(id)).join('');
   const list = (STRETCHES[group]||STRETCHES.push).map(n=>`<li style="margin-bottom:5px"><a href="${gsearch(n)}" target="_blank" rel="noopener" style="color:var(--link);font-weight:600">${n}</a></li>`).join('');
   const cooldown = accItem('stretch',`${ph('flower-lotus','lead')}Cool-down stretches`, `<p>Hold each ~20–30s. Tap one to see how:</p><ul style="margin:0 0 4px 18px">${list}</ul>`);
-  return { warm, lifts, cooldown };
+  const guide = group === 'joints' ? accItem('jointguide', 'How hard, and when to step back', JOINT_GUIDE_HTML) : '';
+  return { warm, guide, lifts, cooldown };
 }
 function skinSubTab(t){ skinSub=t; render(); }
 function skinSelectDay(d){ skinDay=d; render(); }

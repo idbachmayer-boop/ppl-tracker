@@ -192,6 +192,8 @@ function loadApp(htmlPath, seed, opts){
     'STRETCHES','MOBILITY','STRETCH_ITEMS',
     /* What a Joints exercise's numbers mean (Phase 11.1, JNT-03): two literal maps and the range text. */
     'EX_KIND','EX_SIDE','rangeText',
+    /* The program guide and the Joints day's guidance (Phase 11.1, JNT-05). guideOpen is a const Set. */
+    'GUIDE','JOINT_GUIDE_HTML','guideOpen',
   ];
   const api = vm.runInContext(`({
     ${names.map(n=>`${n}: (typeof ${n}!=='undefined' ? ${n} : undefined)`).join(',\n    ')},

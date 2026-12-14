@@ -14756,6 +14756,114 @@ function jn6State(jc){
   ok('JNT-05 mutant: with the threshold made strict (">" for ">="), pain of exactly 3 no longer pauses, so the boundary check would catch it',
      !threw && r.changed === true && r.mutBanner === false && r.realBanner === true, { threw, r });
 }
+/* ── JNT-05: the Joints day says "never to failure" and carries the step-back guidance (D-04) ── */
+const JN6_WARM = '<p>5 minutes of easy cardio, then a few hip hinges and shallow step-downs. No ramp: this day stays light.</p>';
+const JN6_EXCEPTION = '<p>The Joints day is the exception: never to failure there. See <strong>The Joints day</strong> below.</p>';
+const JN6_ABOUT = '<p>About 40–45 minutes with the finisher. One station at a time: all sets of an exercise before moving on.</p>';
+/* A live draft of `workout` in a fresh app, with the given accordions open, rendered. */
+function jn6Log(workout, open){
+  const a = jnApp(null);
+  (open || []).forEach(k => a.accOpen.add(k));
+  a.DB.draft = null;
+  a.__sandbox.startWorkout(workout);
+  return { a, html: a.viewActive() };
+}
+/* The program guide's sections as {t, b}: b is null while the section is closed. */
+function jn6Guide(html){
+  return String(html || '').split('<div class="phase-card">').slice(1).map(c => {
+    const t0 = c.indexOf('<span class="phase-title" style="font-size:14px">'), t1 = c.indexOf('</span>', t0);
+    const b0 = c.indexOf('<div class="phase-body">');
+    return { t: c.slice(t0 + '<span class="phase-title" style="font-size:14px">'.length, t1),
+             b: b0 < 0 ? null : c.slice(b0 + '<div class="phase-body">'.length, c.lastIndexOf('</div>', c.lastIndexOf('</div>') - 1)) };
+  });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const j = jn6Log(JN), p = jn6Log('PUSH 1');
+    const sub = h => { const i = h.indexOf('<p class="subtitle">'); return i < 0 ? null : h.slice(i + '<p class="subtitle">'.length, h.indexOf('</p>', i)); };
+    r.joints = sub(j.html); r.want = j.a.fmtDate(j.a.DB.draft.date) + ' · never to failure';
+    r.jointsBeat = j.html.includes('beat last by');
+    r.push = sub(p.html); r.pushWant = p.a.fmtDate(p.a.DB.draft.date) + ' · beat last by ≥1 rep';
+    const b = jnApp(null);
+    b.DB.draft = null;
+    b.__sandbox.startBackdate(JN);
+    const bh = b.viewActive();
+    r.past = bh.includes('· past entry') && !bh.includes('never to failure') && !bh.includes('beat last by');
+  } catch(e){ threw = e.message; }
+  ok('JNT-05 header: a live Joints day reads "{date} · never to failure" with no "beat last by"; PUSH 1 still reads "· beat last by ≥1 rep"; a backdated Joints day keeps "· past entry"',
+     !threw && r.joints === r.want && r.jointsBeat === false && r.push === r.pushWant && r.past, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const j = jn6Log(JN, ['warmup']).html, p = jn6Log('PUSH 1', ['warmup']).html;
+    r.body = j.includes(JN6_WARM);
+    r.noBar = !j.includes('empty bar');
+    r.pushBar = p.includes('empty bar') && !p.includes(JN6_WARM);
+  } catch(e){ threw = e.message; }
+  ok('JNT-05 warm-up: the Joints Warm-up reads easy cardio, hip hinges and step-downs with no ramp and no empty bar; PUSH 1 keeps its empty-bar ramp',
+     !threw && r.body && r.noBar && r.pushBar, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const shut = jn6Log(JN).html, open = jn6Log(JN, ['jointguide']);
+    const G = open.a.JOINT_GUIDE_HTML;
+    r.type = typeof G;
+    const ctl = controlsIn(shut).filter(c => c.data.action === 'toggleAcc' && c.data.key === 'jointguide');
+    r.ctl = ctl.length;
+    const at = shut.indexOf('data-key="jointguide"');
+    r.title = at > 0 && shut.slice(at, shut.indexOf('</button>', at)).includes('How hard, and when to step back');
+    r.order = at > shut.indexOf('data-key="warmup"') && shut.indexOf('data-key="warmup"') > 0 && at < shut.indexOf('<div class="ex-card">');
+    r.closed = typeof G === 'string' && G.length > 0 && !shut.includes(G);
+    r.opened = typeof G === 'string' && G.length > 0 && open.html.includes('<div class="phase-body">' + G + '</div>');
+    r.push = jn6Log('PUSH 1', ['jointguide']).html.includes('jointguide');
+  } catch(e){ threw = e.message; }
+  ok('JNT-05 guidance: "How hard, and when to step back" sits after the Warm-up and before the first card, closed by default, opens to JOINT_GUIDE_HTML, and PUSH 1 has none',
+     !threw && r.ctl === 1 && r.title && r.order && r.closed && r.opened && r.push === false, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp(null);
+    const go = a.guideOpen;
+    r.exported = !!go;
+    if(go){ go.add(1); go.add(3); }
+    const secs = jn6Guide(a.viewPicker());
+    r.titles = secs.map(s => s.t);
+    r.rep = secs[1] && secs[1].b === a.GUIDE[1].b + JN6_EXCEPTION;
+    r.joints = secs[3] && secs[3].t === 'The Joints day' && secs[3].b === JN6_ABOUT + a.JOINT_GUIDE_HTML;
+  } catch(e){ threw = e.message; }
+  ok('JNT-05 guide (4-day): "Rep ranges & how hard to push" ends with the Joints exception, and "The Joints day" follows "How to progress" with the timing line and the guidance',
+     !threw && r.exported && canon(r.titles) === canon(['The split & schedule', 'Rep ranges & how hard to push', 'How to progress', 'The Joints day', 'Warm-up', 'Cardio', 'Optional add-ons'])
+     && r.rep && r.joints, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp(null);
+    a.DB.routineMode = '3day';
+    if(a.guideOpen) for(let i = 0; i < 8; i++) a.guideOpen.add(i);
+    const html = a.viewPicker(), secs = jn6Guide(html);
+    r.titles = secs.map(s => s.t);
+    r.gtitles = (a.GUIDE || []).map(s => s.t);
+    r.none = !html.includes('The Joints day') && !html.includes('never to failure');
+    r.rep = secs[1] && secs[1].b === a.GUIDE[1].b;
+  } catch(e){ threw = e.message; }
+  ok('JNT-05 guide (3-day): the guide is GUIDE as written, with no Joints section and no exception paragraph',
+     !threw && r.titles.length > 0 && canon(r.titles) === canon(r.gtitles) && r.none && r.rep, { threw, r });
+}
+{
+  const G = app.JOINT_GUIDE_HTML;
+  ok('JNT-05 not medical advice: the Joints guidance says the pain numbers are a tracking convention, not a tested safety line, and never to failure',
+     typeof G === 'string' && G.includes('The pain numbers are a tracking convention, not a tested safety line.') && G.includes('Never to failure on this day.'), typeof G);
+}
 /* Every async block must settle before the summary prints or the process exits; asyncBlock()
    already turns a throw or a timeout into a FAIL, so Promise.all here never rejects. */
 Promise.all(pendingAsync).then(async () => {
