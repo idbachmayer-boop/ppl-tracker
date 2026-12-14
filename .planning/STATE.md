@@ -5,15 +5,15 @@ milestone_name: Training accuracy, lawn & sleep
 current_phase: 11.1
 current_phase_name: joint-and-tendon-resilience-day
 status: executing
-stopped_at: Completed 11.1-04-PLAN.md
-last_updated: "2026-12-14T02:03:05.146Z"
+stopped_at: Completed 11.1-05-PLAN.md
+last_updated: "2026-12-14T02:14:25.580Z"
 last_activity: 2026-12-13
 last_activity_desc: Phase 11.1 execution started
 progress:
   total_phases: 7
   completed_phases: 3
   total_plans: 26
-  completed_plans: 22
+  completed_plans: 23
   percent: 43
 ---
 
@@ -29,11 +29,11 @@ See: .planning/PROJECT.md (updated 2026-11-11)
 ## Current Position
 
 Phase: 11.1 (joint-and-tendon-resilience-day) — EXECUTING
-Plan: 5 of 7
+Plan: 6 of 7
 Status: Ready to execute
 Last activity: 2026-12-13 — Phase 11.1 execution started
 
-Progress: [█████████░] 85%
+Progress: [█████████░] 88%
 
 ## Performance Metrics
 
@@ -121,6 +121,7 @@ Progress: [█████████░] 85%
 | Phase 11.1 P02 | 12min | 3 tasks | 3 files |
 | Phase 11.1 P03 | 14min | 3 tasks | 3 files |
 | Phase 11.1 P04 | 15min | 3 tasks | 2 files |
+| Phase 11.1 P05 | 10min | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -183,6 +184,8 @@ SUMMARY files under `.planning/milestones/v1.0-phases/`.
 - [Phase ?]: 11.1-04: cleanJointCheck is the one reader of session.jointCheck; it reads own properties only and returns a new object of valid parts (areas 0-10 integers, booleans)
 - [Phase ?]: 11.1-04: finishWorkout carries jointCheck.morning from the stored row, read before the row is dropped, so a morning answer given while an edit is open survives the re-save
 - [Phase ?]: 11.1-04: pruneDeleted also clears a 30-day-old deleted row that has a jointCheck but already-empty entries
+- [Phase ?]: 11.1-05: jointMorningSession picks the highest endedAt among yesterday's Joints sessions rather than relying on sort order
+- [Phase ?]: 11.1-05: the next-morning answer is synced data on the session row (touch() + save()); the stale-device replay uses a stale updatedAt above the action's own save stamp
 
 ### Pending Todos
 
@@ -227,8 +230,8 @@ Items acknowledged and deferred at milestone close on 2026-10-09 (`audit-open` r
 
 ## Session Continuity
 
-Last session: 2026-12-14T02:03:05.122Z
-Stopped at: Completed 11.1-04-PLAN.md
+Last session: 2026-12-14T02:14:25.545Z
+Stopped at: Completed 11.1-05-PLAN.md
 Resume file: None
 
 ## Operator Next Steps

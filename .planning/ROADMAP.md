@@ -255,7 +255,7 @@ his joints felt, so the next session backs off instead of adding weight when som
   6. Three new stretches appear in Core & mobility, and no past day's stretch count or streak changes
      (JNT-06).
 
-**Plans:** 4/7 plans executed
+**Plans:** 5/7 plans executed
 
 Plans:
 **Wave 1**
@@ -276,7 +276,7 @@ Plans:
 
 **Wave 5** *(blocked on Wave 4 completion)*
 
-- [ ] 11.1-05-PLAN.md — The next-morning "back to normal?" Today card and its sync safety (JNT-04)
+- [x] 11.1-05-PLAN.md — The next-morning "back to normal?" Today card and its sync safety (JNT-04)
 
 **Wave 6** *(blocked on Wave 5 completion)*
 
