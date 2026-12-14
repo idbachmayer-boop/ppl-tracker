@@ -13712,6 +13712,152 @@ const jn3Cells = (rows, name) => rows.filter(x => x.exercise === name).map(x => 
      !threw && r.cm === true && r.sec === true, { threw, r });
 }
 
+
+/* ── JNT-04: the after-session check on the Joints day (Phase 11.1, plan 04) ──
+   Pain 0–10 for four areas and "bowled in the last 48 hours", typed on the Log screen as draft-only
+   edits, copied onto the finished session as one top-level `jointCheck`, and read back in History.
+   Every stored row here is built with jnSession; the bone emoji is built from its code point. */
+const JN4_BONE = String.fromCodePoint(0x1F9B4);
+const JN4_WARM = v => `<span style="color:var(--warm-fg);font-weight:700">${v}</span>`;
+/* The History joint-check line: from its <strong> to the next <br> or <div, whichever comes first. */
+function jn4Line(html){
+  const s = String(html || ''), at = s.indexOf(`<strong>${JN4_BONE} Joint check</strong>`);
+  if(at < 0) return null;
+  const ends = ['<br>', '<div'].map(t => s.indexOf(t, at)).filter(i => i >= 0);
+  return s.slice(at, ends.length ? Math.min(...ends) : s.length);
+}
+/* The S6 card's markup: from its kicker to the Session note card. */
+function jn4Card(html){
+  const s = String(html || ''), at = s.indexOf('After-session check'), end = s.indexOf('Session note', at);
+  return at < 0 ? '' : s.slice(at, end < 0 ? s.length : end);
+}
+/* Every S6 pain input, as { area, id, value, placeholder } read from its own tag. */
+function jn4Inputs(html){
+  return (String(html || '').match(/<input[^>]*data-action="setJointPain"[^>]*>/g) || []).map(t => {
+    const at = n => { const m = t.match(new RegExp(`\\s${n}="([^"]*)"`)); return m ? m[1] : null; };
+    return { area: at('data-area'), id: at('id'), value: at('value'), placeholder: at('placeholder') };
+  });
+}
+/* A stored Joints session with one worked Pallof press set and the given check (undefined = none). */
+function jn4Stored(a, id, jc, n){
+  const s = jnSession(id, n === undefined ? -3 : n, [{ name: 'Step-down', sets: [] }, { name: '45° back extension', sets: [] },
+    { name: 'Pallof press', sets: [{ w: '15', r: '10', skipped: false }] }]);
+  if(jc !== undefined) s.jointCheck = jc;
+  a.DB.sessions.push(s);
+  a.__sandbox.sortSessions();
+  return s;
+}
+/* Finish the open Joints draft with one Pallof press rep logged and return the saved row. */
+function jn4Finish(a){
+  a.DB.draft.entries[2].sets[0].r = '10';
+  a.__sandbox.finishWorkout();
+  return a.DB.sessions.filter(s => s && s.workout === JN && !s.deletedAt).sort((x, y) => (y.endedAt || 0) - (x.endedAt || 0))[0] || null;
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    jnStart(a);
+    const html = a.viewActive();
+    r.count = html.split('After-session check').length - 1;
+    const cool = html.indexOf('Cool-down stretches'), chk = html.indexOf('After-session check'), note = html.indexOf('Session note');
+    r.order = cool >= 0 && chk > cool && note > chk;
+    const card = jn4Card(html);
+    r.areas = controlsIn(card).filter(c => c.data.action === 'setJointPain').map(c => c.data.area);
+    r.labels = (card.match(/<label for="jc-[a-z]+">[^<]*<\/label>/g) || []).map(t => t.replace(/<[^>]*>/g, ''));
+    r.placeholders = jn4Inputs(card).map(x => x.placeholder);
+    r.ids = jn4Inputs(card).map(x => x.id);
+  } catch(e){ threw = e.message; }
+  ok("JNT-04 tracer: a Joints draft's Log screen holds one After-session check card between the cool-down and the Session note, with Knee, Elbow, Wrist and Low back inputs (0–10)",
+     !threw && r.count === 1 && r.order === true
+     && JSON.stringify(r.areas) === JSON.stringify(['knee', 'elbow', 'wrist', 'back'])
+     && JSON.stringify(r.labels) === JSON.stringify(['Knee', 'Elbow', 'Wrist', 'Low back'])
+     && JSON.stringify(r.placeholders) === JSON.stringify(['0–10', '0–10', '0–10', '0–10'])
+     && JSON.stringify(r.ids) === JSON.stringify(['jc-knee', 'jc-elbow', 'jc-wrist', 'jc-back']), { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    jnStart(a);
+    a.DB.updatedAt = 1000;
+    const spy = spyPushes(a);
+    const knee = controlsIn(a.viewActive()).find(c => c.data.action === 'setJointPain' && c.data.area === 'knee');
+    r.found = !!knee;
+    if(knee) fireAction(a, 'change', fakeEl(knee.data, { value: '4' }));
+    r.draft = a.DB.draft && a.DB.draft.jointCheck;
+    r.pushes = spy.n;
+    r.updatedAt = a.DB.updatedAt;
+    const stored = a.__stored();
+    r.stored = stored && stored.draft && stored.draft.jointCheck;
+    const s = jn4Finish(a);
+    r.saved = s && s.jointCheck;
+    const line = jn4Line(jn3Open(a, s));
+    r.line = line;
+  } catch(e){ threw = e.message; }
+  ok('JNT-04 tracer: knee 4 typed on the Log screen is a draft-only edit, lands on the saved session as jointCheck {knee:4}, and History reads it back',
+     !threw && r.found === true && canon(r.draft) === canon({ knee: 4 }) && r.pushes === 0 && r.updatedAt === 1000
+     && canon(r.stored) === canon({ knee: 4 }) && canon(r.saved) === canon({ knee: 4 })
+     && typeof r.line === 'string' && r.line.includes(`${JN4_BONE} Joint check`) && r.line.includes('knee ' + JN4_WARM(4)), { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    jnStart(a);
+    const s = jn4Finish(a);
+    r.saved = !!s;
+    r.own = s ? Object.prototype.hasOwnProperty.call(s, 'jointCheck') : null;
+    r.hist = jn3Open(a, s).includes('Joint check');
+  } catch(e){ threw = e.message; }
+  ok('JNT-04 empty: a Joints workout finished with nothing answered saves no jointCheck key and shows no Joint check line',
+     !threw && r.saved === true && r.own === false && r.hist === false, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    a.DB.draft = fullDraft(a, 'PUSH 1');
+    const push = a.viewActive();
+    r.push = push.includes('data-action="setJointPain"') || push.includes('After-session check');
+    a.DB.draft = null;
+    a.__sandbox.startBackdate(JN);
+    r.backdated = a.DB.draft && a.DB.draft.historical === true;
+    r.backdatedCard = controlsIn(a.viewActive()).filter(c => c.data.action === 'setJointPain').length;
+  } catch(e){ threw = e.message; }
+  ok('JNT-04 scope: a PUSH 1 draft shows no after-session check, and a backdated Joints draft shows its four inputs',
+     !threw && r.push === false && r.backdated === true && r.backdatedCard === 4, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    const full = jn4Stored(a, 'jL1', { knee: 4, elbow: 0, wrist: 1, back: 2, bowled: true, morning: false }, -3);
+    full.stairs = { level: '6', seconds: '300', skipped: false, reason: '' };
+    a.DB.mobilityLog = a.DB.mobilityLog || {};
+    a.DB.mobilityLog[full.date] = { __session: true };
+    const h1 = jn3Open(a, full);
+    r.full = jn4Line(h1);
+    const stair = h1.indexOf('Stair Stepper'), chk = h1.indexOf('Joint check'), mob = h1.indexOf('Mobility</strong>');
+    r.order = stair >= 0 && chk > stair && mob > chk;
+    const morn = jn4Stored(a, 'jL2', { knee: 1, morning: true }, -5);
+    a.__sandbox.toggleHist(-1);
+    r.morn = jn4Line(jn3Open(a, morn));
+    const bowledNo = jn4Stored(a, 'jL3', { bowled: false }, -7);
+    a.__sandbox.toggleHist(-1);
+    r.bowledNo = jn3Open(a, bowledNo).includes('Joint check');
+  } catch(e){ threw = e.message; }
+  const want = `<strong>${JN4_BONE} Joint check</strong> — knee ${JN4_WARM(4)} · elbow 0 · wrist 1 · low back 2 · bowled in the last 48 h · next morning: ${JN4_WARM('not back to normal')}`;
+  ok("JNT-04 line: History's Joint check line sits between the Stair Stepper and Mobility lines, bolds 3 or more and 'not back to normal', and a lone bowled 'No' draws no line",
+     !threw && r.full === want && r.order === true
+     && r.morn === `<strong>${JN4_BONE} Joint check</strong> — knee 1 · next morning: back to normal` && r.bowledNo === false, { threw, r, want });
+}
+
 /* Every async block must settle before the summary prints or the process exits; asyncBlock()
    already turns a throw or a timeout into a FAIL, so Promise.all here never rejects. */
 Promise.all(pendingAsync).then(async () => {

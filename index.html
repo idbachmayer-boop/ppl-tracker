@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-7ZdK2FLtB47YDBQ7wa1B4e3UQf4QixuQNddO1y1bt18=' https://www.gstatic.com/firebasejs/10.14.1/ https://apis.google.com/js/api.js https://apis.google.com/_/scs/abc-static/; connect-src https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://api.open-meteo.com https://geocoding-api.open-meteo.com; frame-src https://ppl-tracker-a1d87.firebaseapp.com/__/auth/; img-src 'self' data:; style-src 'self' 'unsafe-inline'; manifest-src blob:; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-/qmsoYym3KCI/Un+rc60ayQlsis6EdKV5Go7iXipafw=' https://www.gstatic.com/firebasejs/10.14.1/ https://apis.google.com/js/api.js https://apis.google.com/_/scs/abc-static/; connect-src https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://api.open-meteo.com https://geocoding-api.open-meteo.com; frame-src https://ppl-tracker-a1d87.firebaseapp.com/__/auth/; img-src 'self' data:; style-src 'self' 'unsafe-inline'; manifest-src blob:; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -651,6 +651,12 @@ const EX_SIDE = {
   "knees-bent side plank":'side', "dead bug":'side', "medicine-ball rotational throw":'side',
   "cable rotation (fast, light)":'side', "band rotation (fast)":'side',
 };
+/* The after-session check's four areas (Phase 11.1, JNT-04), in the order every reader lists them.
+   JOINT_WORD is the lower-case word History, the next-morning banner and the export use; JOINT_INPUT
+   is the Log screen label. Literals only, read at render time and never during boot. */
+const JOINT_AREAS = ['knee','elbow','wrist','back'];
+const JOINT_WORD = { knee:'knee', elbow:'elbow', wrist:'wrist', back:'low back' };
+const JOINT_INPUT = { knee:'Knee', elbow:'Elbow', wrist:'Wrist', back:'Low back' };
 /* Ordered schema migrations. Each takes the data object up one version. Must be idempotent. */
 const MIGRATIONS = {
   1:d=>{ if(!d.hobbies) d.hobbies=DEFAULT_HOBBIES.slice(); if(!d.hobbyLog) d.hobbyLog=[]; if(!('lawn' in d)) d.lawn=null; if(!('wx' in d)) d.wx=null; return d; },
@@ -2393,6 +2399,7 @@ function viewActive(){
   return `
     ${header}
     <div style="margin-top:16px">${acc.warm}${cards}${acc.lifts}${stairsCard}${acc.cooldown}</div>
+    ${jointCheckCardHTML()}
     <div class="card">
       <div class="muted" style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">Session note</div>
       <textarea id="session-note" rows="2" placeholder="How did the session feel? Overall notes…" data-action="setSessionNote" style="resize:vertical;line-height:1.5;min-height:56px">${esc(DB.draft.sessionNote||'')}</textarea>
@@ -2435,6 +2442,44 @@ function pickEx(i, sel){
 function setVal(i,k,f,v){ DB.draft.entries[i].sets[k][f]=v; if(f==='r' && v!=='') restCtx=restTargetForSlot(i); saveLocal(); /* live save, no re-render to keep focus */ }
 function setNote(i,v){ DB.draft.entries[i].note=v; saveLocal(); }
 function setSessionNote(v){ DB.draft.sessionNote=v; saveLocal(); }
+/* The after-session check (JNT-04, D-07). cleanJointCheck returns a NEW object holding only the valid
+   parts of whatever it is handed (a draft, a stored row, a hand-edited backup): each area as a whole
+   number 0–10, `bowled` as a boolean, and `morning` as a boolean only when withMorning is true. Every
+   reader goes through it, so a hostile value is dropped, never rendered and never crashed on. */
+function cleanJointCheck(jc, withMorning){
+  const out = {};
+  if(!jc || typeof jc !== 'object' || Array.isArray(jc)) return out;
+  const own = k=> Object.prototype.hasOwnProperty.call(jc, k);
+  JOINT_AREAS.forEach(a=>{ const v = own(a) ? jc[a] : undefined; if(Number.isInteger(v) && v >= 0 && v <= 10) out[a] = v; });
+  if(own('bowled') && typeof jc.bowled === 'boolean') out.bowled = jc.bowled;
+  if(withMorning && own('morning') && typeof jc.morning === 'boolean') out.morning = jc.morning;
+  return out;
+}
+/* Typing a pain value: a whole number 0–10 (rounded half up, then clamped), or cleared when the box is
+   empty or not a number. An area outside JOINT_AREAS changes nothing. A draft edit, so saveLocal only;
+   fired on `change`, so the re-render never dismisses the keyboard mid-typing. */
+function setJointPain(area, v){
+  const d = DB.draft;
+  if(!d || JOINT_AREAS.indexOf(area) < 0) return;
+  if(!d.jointCheck || typeof d.jointCheck !== 'object' || Array.isArray(d.jointCheck)) d.jointCheck = {};
+  const t = String(v == null ? '' : v).trim(), n = t === '' ? NaN : Number(t);
+  if(Number.isFinite(n)) d.jointCheck[area] = Math.min(10, Math.max(0, Math.round(n)));
+  else delete d.jointCheck[area];
+  saveLocal(); render();
+}
+/* The S6 card (UI-SPEC S6): on the Joints day only, live, backdated or being edited. Every value it shows
+   comes out of cleanJointCheck, and every label from JOINT_INPUT. */
+function jointCheckCardHTML(){
+  const d = DB.draft;
+  if(!d || !PROGRAM[d.workout] || PROGRAM[d.workout].group !== 'joints') return '';
+  const jc = cleanJointCheck(d.jointCheck, false);
+  const inputs = JOINT_AREAS.map(a=> `<div><label for="jc-${esc(a)}">${esc(JOINT_INPUT[a])}</label><input id="jc-${esc(a)}" type="number" inputmode="numeric" min="0" max="10" step="1" placeholder="0–10" value="${esc(a in jc ? String(jc[a]) : '')}" data-action="setJointPain" data-area="${esc(a)}"></div>`).join('');
+  return `<div class="card">
+      <div class="row">${kicker('After-session check')}<span class="muted" style="font-size:11px">optional</span></div>
+      <p class="muted" style="font-size:12px;line-height:1.5;margin-top:4px">Pain right now: 0 is none, 10 is the worst.</p>
+      <div class="stair-grid" style="margin-top:8px">${inputs}</div>
+    </div>`;
+}
 /* Roll the WEIGHT down into still-empty sets below. Fired on `change` (after the full
    number is entered), weight only — reps are never rolled. Filled cells stay untouched. */
 function rollWeight(i,k,value){
@@ -2691,6 +2736,14 @@ function finishWorkout(){
   Object.keys(x).forEach(w=>{ x[w].sets = x[w].sets.filter(s=> s.r!==''); });
   const endedAt = Date.now(), hist = d.historical;
   const prior = hist ? {} : Object.fromEntries(exercisePRs().map(p=>[p.name,p.v]));
+  /* The after-session check (JNT-04): only its valid parts reach the session, and nothing answered means
+     no field at all. The next-morning answer is given on Today, never here, so a re-saved edit takes it
+     from the stored row, read before that row is dropped below, even when it was answered after the
+     edit was opened (Pitfall 7). */
+  const check = cleanJointCheck(d.jointCheck, false);
+  const storedRow = d.editRef ? (DB.sessions||[]).find(z=> z && z.id === d.editRef) : null;
+  const storedMorning = storedRow ? cleanJointCheck(storedRow.jointCheck, true).morning : undefined;
+  if(typeof storedMorning === 'boolean') check.morning = storedMorning;
   const sess = {
     id: d.editRef || ('w'+Date.now().toString(36)+Math.random().toString(36).slice(2,5)),
     workout:d.workout, date:d.date,
@@ -2700,6 +2753,7 @@ function finishWorkout(){
                       : (d.startedAt ? Math.max(1, Math.round((endedAt-d.startedAt)/60000)) : null),
     entries, stairs:d.stairs, extras:x, note:(d.sessionNote||'').trim()
   };
+  if(Object.keys(check).length) sess.jointCheck = check;
   if(d.editRef) DB.sessions = DB.sessions.filter(z=> z.id!==d.editRef); // editing → drop the original before re-inserting
   // PR detection: an exercise whose heaviest set this session beats its prior all-time heaviest.
   // Only drives the save-time toast — everything on screen re-derives PRs from prSetIndex().
@@ -2844,6 +2898,17 @@ function renderSummary(){
     </div>
     <div class="card"><div class="muted" style="margin-bottom:10px;font-weight:700">Workouts / week (last 6)</div><div class="wkbars">${bars}</div></div>`;
 }
+/* History's Joint check line (UI-SPEC S9), or '' when nothing valid is stored. Every value comes out of
+   cleanJointCheck as a number or a boolean, and every word from a fixed map. A 3 or more and a
+   "not back to normal" are warm and bold; bowled shows only when true. */
+function jointCheckLine(jc){
+  const c = cleanJointCheck(jc, true), warm = t=> `<span style="color:var(--warm-fg);font-weight:700">${t}</span>`;
+  const parts = JOINT_AREAS.filter(a=> a in c).map(a=> `${JOINT_WORD[a]} ${c[a] >= 3 ? warm(esc(String(c[a]))) : esc(String(c[a]))}`);
+  if(c.bowled === true) parts.push('bowled in the last 48 h');
+  if(c.morning === true) parts.push('next morning: back to normal');
+  else if(c.morning === false) parts.push('next morning: ' + warm('not back to normal'));
+  return parts.length ? `<strong>\u{1F9B4} Joint check</strong> — ${parts.join(' · ')}` : '';
+}
 function viewHistory(){
   const summary = renderSummary();
   const back = `
@@ -2890,6 +2955,8 @@ function viewHistory(){
         if(s.extras){
           Object.keys(s.extras).forEach(w=>{ const e=s.extras[w]; if(e && e.sets && e.sets.length){ const d2=ACCESSORIES[w]; const lbl=d2?`${ph(d2.icon,'lead')}${d2.label}`:(w.charAt(0).toUpperCase()+w.slice(1)); lines.push(`<strong>${lbl}${e.name?' — '+esc(e.name):''}</strong> — ${setsOf(e)}`); } });
         }
+        const jcLine = jointCheckLine(s.jointCheck);   // after the Stair Stepper, before Mobility (S9)
+        if(jcLine) lines.push(jcLine);
         if(dayComplete(s.date)) lines.push(`<strong>🧎 Mobility</strong> — ${hasMobSession(s.date)?'yoga / full session':mobDoneOn(s.date)+' done that day'}`);
         const noteStr = s.note ? `<div style="margin-top:8px;font-size:13px;color:var(--text-2);line-height:1.5;white-space:pre-wrap">📝 ${esc(s.note)}</div>` : '';
         const timeStr = (s.startedAt&&s.endedAt) ? `<div class="muted" style="margin-top:8px">${fmtClock(s.startedAt)}–${fmtClock(s.endedAt)} · ${esc(String(s.durationMin))} min at the gym</div>` : '';
@@ -6026,6 +6093,7 @@ const ACTIONS = {
   setDraftDate:     { input: el => setDraftDate(el.value) },
   setDraftDur:      { input: el => setDraftDur(el.value) },
   setSessionNote:   { input: el => setSessionNote(el.value) },
+  setJointPain:     { change: el => setJointPain(el.dataset.area, el.value) },
   finishWorkout:    { click: () => finishWorkout() },
   discardWorkout:   { click: () => discardWorkout() },
   /* The extras cards (abs, forearms, dead hang) inside the active workout; their headers and the
