@@ -13357,8 +13357,8 @@ const JN_SEC_COLS = 'grid-template-columns:20px 1fr 16px 24px 24px';
       return /\bfmtSet\(/.test(f2StripJs(Function.prototype.toString.call(f)));
     }).sort();
   } catch(e){ threw = e.message; }
-  ok('JNT-03 sweep: only exerciseHistory and previewRows still call the plain set formatter (plan 03 converts them)',
-     !threw && JSON.stringify(callers) === '["exerciseHistory","previewRows"]', { threw, callers });
+  ok('JNT-03 sweep: no function but fmtSetFor calls the plain set formatter, so a new reader that skips the kind formatter is named here',
+     !threw && JSON.stringify(callers) === '[]', { threw, callers });
 }
 /* The two guards Ian cannot see fail, each mutated in one app instance through the harness transform. */
 function jnMutApp(find, replace, seed){
@@ -13543,6 +13543,107 @@ const JN3_PR_GUARD = "if(exKind(e) !== '') return;   // a step height or a hold 
   } catch(e){ threw = e.message; }
   ok('JNT-03 mutant (exercisePRs kind guard): without it the 10 cm step-down is listed as a 10 lb PR',
      !threw && r.once === 1 && r.real === 0 && r.changed === true && r.mutant === 10, { threw, r });
+}
+/* Progress: a Joints session with a step-down, a side plank and the loaded Pallof press. The 45 s hold
+   carries a hidden weight of 25, the one a weight typed on Dead bug leaves behind when the slot is
+   switched to Side plank: only a kind guard, never a blank-weight test, keeps it out of the e1RM list. */
+function jn3Progress(a){
+  const set = (w, r) => ({ w: String(w), r: String(r), skipped: false });
+  const s = jnSession('jS', -2, [{ name: 'Step-down', sets: [set(8, 10)] }, { name: '45° back extension', sets: [] },
+    { name: 'Pallof press', sets: [set(15, 10)] }, { name: 'Cable hip abduction', sets: [] },
+    { name: 'Cable external rotation', sets: [] }, { name: 'Side plank', sets: [set('', 30), set(25, 45)] }]);
+  s.endedAt = 270;
+  s.entries.forEach(e => { if(e.sets.length) e.exId = a.__sandbox.exEnsure(e.name); });   // finishWorkout stamps these
+  a.DB.sessions.push(s);
+  a.__sandbox.sortSessions();
+  return s;
+}
+function jn3Strength(a, name){
+  if(name) a.__sandbox.selectExercise(a.exKey(name));
+  return a.viewStrength('');
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    jn3Progress(a);
+    const k = n => a.exKey(n);
+    const load = a.exercisesWithData(), bw = a.__sandbox.bwExercisesWithData();
+    r.load = { pallof: load.includes(k('Pallof press')), step: load.includes(k('Step-down')), plank: load.includes(k('Side plank')) };
+    r.bw = { step: bw.includes(k('Step-down')), plank: bw.includes(k('Side plank')) };
+  } catch(e){ threw = e.message; }
+  ok('JNT-03 e1RM: the Pallof press is in the e1RM list, the step-down and the side plank (even with a hidden weight) are not, and both are in the reps list',
+     !threw && r.load.pallof === true && r.load.step === false && r.load.plank === false && r.bw.step === true && r.bw.plank === true,
+     { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    jn3Progress(a);
+    const h = jn3Strength(a);
+    r.step = h.includes('>Step-down (reps)</option>');
+    r.plank = h.includes('>Side plank (seconds)</option>');
+  } catch(e){ threw = e.message; }
+  ok("JNT-03 labels: Progress lists 'Step-down (reps)' and 'Side plank (seconds)'",
+     !threw && r.step === true && r.plank === true, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    jn3Progress(a);
+    const h = jn3Strength(a, 'Side plank');
+    r.missing = ['Total seconds per session', 'best seconds', '>75 s</span>', '30 s, 45 s'].filter(t => !h.includes(t));
+    r.reps = h.includes('75 reps');
+  } catch(e){ threw = e.message; }
+  ok("JNT-03 seconds view: a side plank charts 'Total seconds per session', 'best seconds', and a history row of '30 s, 45 s' totalling '75 s'",
+     !threw && r.missing.length === 0 && r.reps === false, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    jn3Progress(a);
+    const h = jn3Strength(a, 'Step-down');
+    r.missing = ['Total reps per session', '8 cm×10'].filter(t => !h.includes(t));
+    r.e1rm = h.includes('Estimated 1-rep max per exercise');
+  } catch(e){ threw = e.message; }
+  ok("JNT-03 cm view: a step-down charts 'Total reps per session' and its history row reads '8 cm×10'",
+     !threw && r.missing.length === 0 && r.e1rm === false, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp(b => jnHist(b, 'jv1', -3, 0, 'Step-down', [[8, 10], [8, 10]]));
+    a.__sandbox.togglePreview(JN);
+    const h = a.viewPicker();
+    r.missing = ['2×6–10/leg', '2×8–12/side', '2×20–45 s/side', '2×8–15</span>',
+                 'Power · Rotational throw · each side · optional, off by default', 'Last: 8 cm×10, 8 cm×10'].filter(t => !h.includes(t));
+  } catch(e){ threw = e.message; }
+  ok('JNT-03 preview: the Joints preview reads /leg, /side and s/side, marks the throw optional and each side, and shows the last step-down in cm',
+     !threw && r.missing.length === 0, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    a.__sandbox.togglePreview('PUSH 1');
+    const push = a.viewPicker();
+    r.push = ['3×5–8</span>', 'Chest · Horizontal push</div>'].filter(t => !push.includes(t));
+    a.__sandbox.togglePreview('LEGS 1');
+    const legs = a.viewPicker();
+    r.legs = legs.includes('Glutes · Lunges · each leg</div>');
+    r.side = push.includes('/side') || push.includes('each side') || legs.includes('/leg') || legs.includes('each side');
+  } catch(e){ threw = e.message; }
+  ok("JNT-03 no regression: the PUSH 1 preview still reads '3×5–8' and 'Chest · Horizontal push', and the LEGS 1 lunges row says each leg from its slot note only",
+     !threw && r.push.length === 0 && r.legs === true && r.side === false, { threw, r });
 }
 
 /* Every async block must settle before the summary prints or the process exits; asyncBlock()

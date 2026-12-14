@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-eCl2nxBqFgbw1mAwZTgV30NrfWg+XeL1eSWQzw6cVMU=' https://www.gstatic.com/firebasejs/10.14.1/ https://apis.google.com/js/api.js https://apis.google.com/_/scs/abc-static/; connect-src https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://api.open-meteo.com https://geocoding-api.open-meteo.com; frame-src https://ppl-tracker-a1d87.firebaseapp.com/__/auth/; img-src 'self' data:; style-src 'self' 'unsafe-inline'; manifest-src blob:; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-cZzyTET0VaVNAGIrjiU869owydKmLHSJZfUxU9ogkzs=' https://www.gstatic.com/firebasejs/10.14.1/ https://apis.google.com/js/api.js https://apis.google.com/_/scs/abc-static/; connect-src https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://api.open-meteo.com https://geocoding-api.open-meteo.com; frame-src https://ppl-tracker-a1d87.firebaseapp.com/__/auth/; img-src 'self' data:; style-src 'self' 'unsafe-inline'; manifest-src blob:; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1666,13 +1666,14 @@ function exSuggest(name){
 }
 function exercisesWithData(){
   const set=new Set();
-  liveSessions().forEach(s=>{ if(s.skipped) return; sessionExercises(s).forEach(e=>{ if(e.sets.some(x=>!x.skipped && e1rm(x.w,x.r)>0)) set.add(exKey(e)); }); });
+  /* A step height or a hold time is never a load, so cm and seconds exercises chart as reps instead (JNT-03). */
+  liveSessions().forEach(s=>{ if(s.skipped) return; sessionExercises(s).forEach(e=>{ if(exKind(e) !== '') return; if(e.sets.some(x=>!x.skipped && e1rm(x.w,x.r)>0)) set.add(exKey(e)); }); });
   return [...set].sort((a,b)=>exLabel(a).localeCompare(exLabel(b)));
 }
 function exerciseSeries(key){
   const out=[];
   liveSessions().forEach(s=>{ if(s.skipped) return; let best=0;
-    sessionExercises(s).forEach(e=>{ if(exKey(e)!==key) return; e.sets.forEach(x=>{ if(!x.skipped){ const v=e1rm(x.w,x.r); if(v>best) best=v; } }); });
+    sessionExercises(s).forEach(e=>{ if(exKey(e)!==key || exKind(e) !== '') return; e.sets.forEach(x=>{ if(!x.skipped){ const v=e1rm(x.w,x.r); if(v>best) best=v; } }); });
     if(best>0) out.push({date:s.date, value:best}); });
   return out;
 }
@@ -1736,11 +1737,15 @@ function prSetIndex(){
     sessionHasPR:s=> bySession.has(s),
   };
 }
-/* Bodyweight exercises (weight-0 sets with reps) that aren't tracked as loaded lifts. */
+/* Bodyweight exercises (weight-0 sets with reps) that aren't tracked as loaded lifts, and every cm or
+   seconds exercise with a worked set, whatever its w: a step height is above 0, and a side plank can
+   carry a hidden weight from the exercise it was switched from (JNT-03). bwSeries sums r, which is
+   seconds on a side plank. */
 function bwExercisesWithData(){
   const loaded=new Set(exercisesWithData()), set=new Set();
   liveSessions().forEach(s=>{ if(s.skipped) return; sessionExercises(s).forEach(e=>{ if(loaded.has(exKey(e))) return;
-    if(e.sets.some(x=>!x.skipped && x.r!=='' && (x.w===''||+x.w===0))) set.add(exKey(e)); }); });
+    const kinded = exKind(e) !== '';
+    if(e.sets.some(x=>!x.skipped && x.r!=='' && (kinded || x.w===''||+x.w===0))) set.add(exKey(e)); }); });
   return [...set].sort((a,b)=>exLabel(a).localeCompare(exLabel(b)));
 }
 function bwSeries(key){
@@ -2106,14 +2111,17 @@ function previewRows(name){
     const exName = ref ? ref.entry.name : s.examples[0];
     const rng = effRange(s, exName);
     const real = ref ? ref.entry.sets.filter(x=>!x.skipped && x.r!=='') : [];
-    const lastStr = real.length ? real.map(x=>fmtSet(x.w,x.r)).join(', ') : '';
+    const lastStr = real.length ? real.map(x=>fmtSetFor(ref ? ref.entry : exName, x.w, x.r)).join(', ') : '';
+    /* The Joints units (JNT-01, JNT-03): a hold reads ' s', a per-side station '/leg' or '/side', and the
+       optional throw says it starts off. exSide is '' on every other day, so they read as before. */
+    const kind = exKind(exName), side = exSide(exName, name);
     return `<div style="padding:8px 0;border-top:1px solid var(--border-3)">
       <div class="row" style="gap:10px;align-items:flex-start">
         <div style="min-width:0">
           <div style="font-weight:600;font-size:13px">${esc(exName)}</div>
-          <div class="muted" style="font-size:11px;margin-top:2px">${esc(s.muscle)} · ${esc(s.movement)}${s.note?' · '+esc(s.note):''}</div>
+          <div class="muted" style="font-size:11px;margin-top:2px">${esc(s.muscle)} · ${esc(s.movement)}${s.note?' · '+esc(s.note):''}${side?' · '+sideLabel(side):''}${s.optional?' · optional, off by default':''}</div>
         </div>
-        <span class="muted" style="white-space:nowrap;font-size:12px">${s.sets}×${rng.lo}${rng.hi!==rng.lo?'–'+rng.hi:''}</span>
+        <span class="muted" style="white-space:nowrap;font-size:12px">${s.sets}×${rng.lo}${rng.hi!==rng.lo?'–'+rng.hi:''}${kind==='sec'?' s':''}${side==='leg'?'/leg':side==='side'?'/side':''}</span>
       </div>
       ${lastStr?`<div class="muted" style="font-size:11px;margin-top:3px">Last: ${esc(lastStr)}${ref?' · '+fmtDate(ref.date):''}</div>`:''}
     </div>`;
@@ -3048,7 +3056,7 @@ function exerciseHistory(key){
       if(exKey(e)!==key) return;
       const worked=e.sets.filter(x=>!x.skipped && x.r!==''); if(!worked.length) return;
       let best=0, reps=0; worked.forEach(x=>{ const v=e1rm(x.w,x.r); if(v>best) best=v; reps+=+x.r; });
-      out.push({ date:s.date, setsStr:worked.map(x=>fmtSet(x.w,x.r)).join(', '), best:Math.round(best), reps, deload:!!e.deload, note:e.note||'' });
+      out.push({ date:s.date, setsStr:worked.map(x=>fmtSetFor(e, x.w, x.r)).join(', '), best:Math.round(best), reps, deload:!!e.deload, note:e.note||'' });
     });
   }
   return out;
@@ -3080,30 +3088,32 @@ function viewStrength(sub){
   if(!all.length) return `${back}<h1>Progress</h1><p class="subtitle">Strength over time</p>${sub}<div class="empty">Log a few workouts and your per-exercise trend shows up here.</div>`;
   if(!selectedExercise || !all.includes(selectedExercise)) selectedExercise=all[0];
   const isReps = bwEx.includes(selectedExercise);
+  /* A side plank's reps are seconds, so its reps-list view says seconds throughout (JNT-03). */
+  const isSec = isReps && exKind(selectedExercise) === 'sec';
   const series = isReps ? bwSeries(selectedExercise) : exerciseSeries(selectedExercise);
   const first=series[0], best = series.length ? Math.max(...series.map(s=>s.value)) : 0;
   let delta='';
-  if(series.length>=2){ const d=best-first.value; const cls=d>0?'trend-down':'trend-flat'; delta=`<span class="${cls}">▲ ${Math.abs(d).toFixed(0)} ${isReps?'reps':DB.unit}</span> since ${fmtDate(first.date)}`; }
+  if(series.length>=2){ const d=best-first.value; const cls=d>0?'trend-down':'trend-flat'; delta=`<span class="${cls}">▲ ${Math.abs(d).toFixed(0)} ${isReps?(isSec?'seconds':'reps'):DB.unit}</span> since ${fmtDate(first.date)}`; }
   /* The <option> VALUE is the identity, the text is the label — so correcting a name never changes
      which series is selected. */
   const opts = loadEx.map(m=>`<option value="${esc(m)}" ${m===selectedExercise?'selected':''}>${esc(exLabel(m))}</option>`).join('')
-    + bwEx.map(m=>`<option value="${esc(m)}" ${m===selectedExercise?'selected':''}>${esc(exLabel(m))} (reps)</option>`).join('');
+    + bwEx.map(m=>`<option value="${esc(m)}" ${m===selectedExercise?'selected':''}>${esc(exLabel(m))} (${exKind(m)==='sec'?'seconds':'reps'})</option>`).join('');
   /* PRs are heaviest-load-ever now, so show the bar weight and what you hit it for, not an e1RM. */
   const prs = exercisePRs().slice(0,12).map((p,i)=>`<button class="hist-item tap" style="cursor:pointer" data-action="selectPR" data-i="${esc(i)}"><span>${p.id===selectedExercise?ph('caret-right','lead'):''}${esc(p.name)}</span><span><strong>${p.v} ${DB.unit}</strong> <span class="muted">× ${esc(String(p.r))} · ${fmtDate(p.date)}</span></span></button>`).join('');
   const hist = exerciseHistory(selectedExercise).slice(0,15);
   const histRows = hist.map(h=>`<div class="hist-item">
       <div style="min-width:0"><div style="font-weight:600;font-size:13px">${fmtDate(h.date)}${h.deload?' <em class="muted" style="font-size:11px">(deload)</em>':''}</div>
         <div class="muted" style="font-size:12px">${esc(h.setsStr)}${h.note?` · ${esc(h.note)}`:''}</div></div>
-      <span style="white-space:nowrap;font-weight:700;color:var(--accent-300)">${isReps? h.reps+' reps' : h.best+' '+DB.unit}</span>
+      <span style="white-space:nowrap;font-weight:700;color:var(--accent-300)">${isReps? h.reps+(isSec?' s':' reps') : h.best+' '+DB.unit}</span>
     </div>`).join('');
-  return `${back}<h1>Progress</h1><p class="subtitle">${isReps?'Total reps per session':'Estimated 1-rep max per exercise'}</p>${sub}
+  return `${back}<h1>Progress</h1><p class="subtitle">${isReps?(isSec?'Total seconds per session':'Total reps per session'):'Estimated 1-rep max per exercise'}</p>${sub}
     <div class="card">
       <select data-action="selectExercise">${opts}</select>
       ${rangeSeg()}
     </div>
     <div class="card">
-      <div style="margin-bottom:8px"><div class="stat-big" style="font-size:26px">${series.length?Math.round(best):'—'} <span style="font-size:14px;color:var(--muted-2);font-weight:600">${isReps?'best reps':DB.unit+' best e1RM'}</span></div>
-      <div class="stat-sub">${delta||((isReps?'Best total reps · ':'Best estimated 1RM · ')+esc(exLabel(selectedExercise)))}</div></div>
+      <div style="margin-bottom:8px"><div class="stat-big" style="font-size:26px">${series.length?Math.round(best):'—'} <span style="font-size:14px;color:var(--muted-2);font-weight:600">${isReps?(isSec?'best seconds':'best reps'):DB.unit+' best e1RM'}</span></div>
+      <div class="stat-sub">${delta||((isReps?(isSec?'Best total seconds · ':'Best total reps · '):'Best estimated 1RM · ')+esc(exLabel(selectedExercise)))}</div></div>
       <svg id="schart" viewBox="0 0 320 150" preserveAspectRatio="none" style="height:150px"></svg>
       <p class="muted" style="font-size:11px;margin-top:6px;text-align:center">Bold line = <strong>best to date</strong> (only rises) · dots = each session</p>
     </div>
