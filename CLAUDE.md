@@ -25,7 +25,10 @@ when the hash is stale.
 **Sync is a union merge, never an overwrite.** On 2026-07-25 a stale device blind-wrote the cloud and
 destroyed four days of weigh-ins, unrecoverably. Every remote write is a `runTransaction` that
 re-reads and calls `mergeDB()`. Never `set()`. Never resolve a conflict by "more data wins" — edits
-legitimately remove sets.
+legitimately remove sets. A session row merges whole by `mtime`, so a field that a second writer changes
+on its own needs its own clock. The Joints next-morning answer is one: `setMorningCheck` stamps
+`jointCheck.morningAt` and never calls `touch()` on the row, and `mergeMorningAnswers()` takes the
+newest answer across every copy. A missing answer never erases one, and on a tie "Not yet" wins.
 
 **Deletes are soft.** Never splice a row out of `sessions`/`weights`/`cardio`/`ideas`/`todos`/
 `hobbyLog`/`petWeights` — the union merge would resurrect it from the cloud forever. Set `deletedAt`,

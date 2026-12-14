@@ -14134,14 +14134,22 @@ const JN4_FULL = () => ({ knee: 4, elbow: 0, wrist: 1, back: 2, bowled: true, mo
     s.deletedAt = Date.now() - 40 * 86400000;
     const kept = jn4Stored(a, 'jP2', JN4_FULL(), -50);
     kept.deletedAt = Date.now() - 5 * 86400000;
+    const noAnswer = jn4Stored(a, 'jP3', { knee: 3, bowled: false }, -60);
+    noAnswer.deletedAt = s.deletedAt;
     a.__sandbox.pruneDeleted();
-    r.gone = !('jointCheck' in s);
+    r.left = s.jointCheck;
+    r.noAnswer = 'jointCheck' in noAnswer;
     r.entries = s.entries.length;
     r.stub = !!a.DB.sessions.find(z => z.id === 'jP1');
     r.recent = canon(kept.jointCheck) === canon(JN4_FULL());
+    /* A stub holding only the answer is left as it is: a second prune changes nothing. */
+    const before = canon(a.DB.sessions);
+    a.__sandbox.pruneDeleted();
+    r.stable = canon(a.DB.sessions) === before;
   } catch(e){ threw = e.message; }
-  ok('JNT-04 prune: a Joints session deleted 40 days ago loses its jointCheck with its entries, keeps its stub, and one deleted 5 days ago keeps its check',
-     !threw && r.gone === true && r.entries === 0 && r.stub === true && r.recent === true, { threw, r });
+  ok('JNT-04 prune: a Joints session deleted 40 days ago loses its pain values and bowled with its entries but keeps its stub and its next-morning answer (CR-01: the merge would only put it back), one with no answer keeps no jointCheck, a second prune changes nothing, and one deleted 5 days ago keeps its check',
+     !threw && canon(r.left) === canon({ morning: false }) && r.noAnswer === false && r.entries === 0 && r.stub === true
+     && r.recent === true && r.stable === true, { threw, r });
 }
 {
   const r = { cases: [] };
@@ -14189,6 +14197,15 @@ const jn5Row = (db, id) => (db.sessions || []).find(s => s && s.id === id) || nu
 const jn5Html = a => a.__sandbox.document.getElementById('app').innerHTML || '';
 const jn5Toast = a => a.__sandbox.document.getElementById('toast').textContent;
 const jn5Ctrls = html => controlsIn(html).filter(c => c.data.action === 'setMorningCheck').map(c => ({ id: c.data.id, v: c.data.v }));
+/* A stored jointCheck without the answer's own clock (CR-01), so a check can compare what Ian answered;
+   the clock is asserted separately wherever it matters. A clock that is not a positive number stays in,
+   so a broken stamp still fails the comparison. */
+const jn5Plain = jc => {
+  if(!jc || typeof jc !== 'object' || Array.isArray(jc)) return jc;
+  const c = Object.assign({}, jc);
+  if(typeof c.morningAt === 'number' && c.morningAt > 0) delete c.morningAt;
+  return c;
+};
 /* Fire the setMorningCheck control on Today whose data-id and data-v match; false when none rendered. */
 function jn5Tap(a, id, v){
   const c = controlsIn(a.viewToday()).find(x => x.data.action === 'setMorningCheck' && x.data.id === id && x.data.v === v);
@@ -14249,6 +14266,7 @@ function jn5Answer(a, v){
     r.tapped = out.tapped;
     r.jc = row && row.jointCheck;
     r.mtime = row && row.mtime;
+    r.now = a.__sandbox.Date.now();
     r.pushes = out.spy.n;
     r.updated = a.DB.updatedAt !== before;
     r.toast = jn5Toast(a);
@@ -14258,8 +14276,8 @@ function jn5Answer(a, v){
     r.ctrls = jn5Ctrls(html);
     r.after = html.indexOf('Change answer') > html.indexOf('What did you do today?') && html.indexOf('What did you do today?') >= 0;
   } catch(e){ threw = e.message; }
-  ok('JNT-04 tracer (tap): Yes stores morning true on that session with touch() and save() (one push, updatedAt bumped), toasts, and the card moves to the end reading "Back to normal — logged." with Change answer (0)',
-     !threw && r.tapped && canon(r.jc) === canon({ knee: 2, morning: true }) && r.mtime > 1000 && r.pushes === 1 && r.updated
+  ok('JNT-04 tracer (tap): Yes stores morning true on that session with its own clock (morningAt, the row mtime left alone, CR-01) and save() (one push, updatedAt bumped), toasts, and the card moves to the end reading "Back to normal — logged." with Change answer (0)',
+     !threw && r.tapped && canon(jn5Plain(r.jc)) === canon({ knee: 2, morning: true }) && r.jc.morningAt === r.now && r.mtime === 1000 && r.pushes === 1 && r.updated
      && r.toast === 'Logged: back to normal' && r.logged && !r.question && r.after
      && canon(r.ctrls) === canon([{ id: 'jn-y', v: '0' }]), { threw, r });
 }
@@ -14273,7 +14291,7 @@ function jn5Answer(a, v){
     r.twice = jn5Row(out.twice, 'jn-y') && jn5Row(out.twice, 'jn-y').jointCheck;
   } catch(e){ threw = e.message; }
   ok('JNT-04 tracer (replay): a stale device holding the unanswered row (mtime 1000, newer updatedAt) never overwrites morning true, and replaying it again still keeps it',
-     !threw && r.staleNewer && canon(r.once) === canon({ knee: 2, morning: true }) && canon(r.twice) === canon({ knee: 2, morning: true }), { threw, r });
+     !threw && r.staleNewer && canon(jn5Plain(r.once)) === canon({ knee: 2, morning: true }) && canon(jn5Plain(r.twice)) === canon({ knee: 2, morning: true }), { threw, r });
 }
 {
   const r = {};
@@ -14292,16 +14310,16 @@ function jn5Answer(a, v){
     r.twice = jn5Row(out.twice, 'jn-y') && jn5Row(out.twice, 'jn-y').jointCheck;
   } catch(e){ threw = e.message; }
   ok('JNT-04 explicit false: Not yet stores morning as an explicit false, toasts, and the stale-device merge and its replay both keep false',
-     !threw && r.tapped && r.explicit && canon(r.jc) === canon({ knee: 2, morning: false }) && r.pushes === 1
+     !threw && r.tapped && r.explicit && canon(jn5Plain(r.jc)) === canon({ knee: 2, morning: false }) && r.pushes === 1
      && r.toast === 'Logged: not back to normal' && r.text
-     && canon(r.once) === canon({ knee: 2, morning: false }) && canon(r.twice) === canon({ knee: 2, morning: false }), { threw, r });
+     && canon(jn5Plain(r.once)) === canon({ knee: 2, morning: false }) && canon(jn5Plain(r.twice)) === canon({ knee: 2, morning: false }), { threw, r });
 }
-const JN5_TOUCH = "s.jointCheck.morning = (v === '1');\n  touch(s);";
+const JN5_MERGE_CALL = 'out.sessions = mergeMorningAnswers(r, l, out.sessions);';
 {
   const r = {};
   let threw = null;
   try {
-    const m = jnMutant(JN5_TOUCH, "s.jointCheck.morning = (v === '1');");
+    const m = jnMutant(JN5_MERGE_CALL, '');
     r.changed = m.changed;
     m.a.DB = populatedDB(m.a);
     m.a.DB.routineMode = '4day';
@@ -14310,8 +14328,8 @@ const JN5_TOUCH = "s.jointCheck.morning = (v === '1');\n  touch(s);";
     r.mtime = jn5Row(out.local, 'jn-y') && jn5Row(out.local, 'jn-y').mtime;
     r.once = jn5Row(out.once, 'jn-y') && jn5Row(out.once, 'jn-y').jointCheck;
   } catch(e){ threw = e.message; }
-  ok("JNT-04 mutant: without setMorningCheck's touch(), the row keeps mtime 1000 and the newer stale copy wins the tie, losing the morning answer",
-     !threw && r.changed === true && canon(r.local) === canon({ knee: 2, morning: true }) && r.mtime === 1000
+  ok("JNT-04 mutant (CR-01): without mergeDB's call to mergeMorningAnswers, the row keeps mtime 1000, the newer stale copy wins the tie, and the morning answer is lost",
+     !threw && r.changed === true && canon(jn5Plain(r.local)) === canon({ knee: 2, morning: true }) && r.mtime === 1000
      && canon(r.once) === canon({ knee: 2 }), { threw, r });
 }
 {
@@ -14410,7 +14428,7 @@ function jnMorning(a){
   } catch(e){ threw = e.message; }
   ok('JNT-04 two sessions: with two Joints sessions yesterday the card asks about the later one (endedAt 20), and answering it leaves the other untouched',
      !threw && canon(r.ctrls) === canon([{ id: 'jn-b', v: '0' }, { id: 'jn-b', v: '1' }]) && r.tapped
-     && canon(r.b) === canon({ morning: true }) && canon(r.a) === canon({ knee: 1 }) && r.aMtime === 1000, { threw, r });
+     && canon(jn5Plain(r.b)) === canon({ morning: true }) && canon(r.a) === canon({ knee: 1 }) && r.aMtime === 1000, { threw, r });
 }
 {
   const r = {};
@@ -14482,7 +14500,7 @@ const JN5_HOSTILE_ID = 'j"><img src=x>';
     r.jc = jn5Row(a.DB, JN5_HOSTILE_ID).jointCheck;
   } catch(e){ threw = e.message; }
   ok('JNT-04 hostile id: a session id carrying markup is escaped into the double-quoted data-id, decodes back to the exact id, and answers that session',
-     !threw && !r.raw && r.ids.length === 2 && r.ids.every(i => i === JN5_HOSTILE_ID) && r.tapped && canon(r.jc) === canon({ morning: true }), { threw, r });
+     !threw && !r.raw && r.ids.length === 2 && r.ids.every(i => i === JN5_HOSTILE_ID) && r.tapped && canon(jn5Plain(r.jc)) === canon({ morning: true }), { threw, r });
 }
 {
   const r = {};
@@ -14511,7 +14529,192 @@ const JN5_HOSTILE_ID = 'j"><img src=x>';
   } catch(e){ threw = e.message; }
   ok('JNT-04 hostile jointCheck: a string, an array or a non-boolean morning renders the unanswered card without throwing, and answering stores a clean morning true',
      !threw && r.cases.length === 4 && r.cases.every(c => c.q && c.tapped && c.jc && c.jc.morning === true)
-     && canon(r.cases[0].jc) === canon({ morning: true }) && canon(r.cases[1].jc) === canon({ morning: true }), { threw, r });
+     && canon(jn5Plain(r.cases[0].jc)) === canon({ morning: true }) && canon(jn5Plain(r.cases[1].jc)) === canon({ morning: true }), { threw, r });
+}
+
+/* ── CR-01 (11.1-REVIEW): the next-morning answer merges apart from its session row ──
+   Two devices change the same Joints session before they sync: one answers on Today through the real
+   setMorningCheck, the other re-saves an edit through the real editSession and finishWorkout. Both
+   changes must survive in either merge order, and replaying either stale copy must change nothing. */
+function cr01Base(){
+  return { id: 'jY', workout: JN, date: dayOff(-1), startedAt: null, endedAt: 2000, durationMin: 30, extras: {}, note: '',
+    stairs: null, entries: [{ name: 'Step-down', sets: [{ w: '8', r: '8', skipped: false }] }], jointCheck: { knee: 3 }, mtime: 1000 };
+}
+function cr01Device(){
+  const a = jnApp();
+  a.DB.sessions.push(clone(cr01Base()));
+  a.__sandbox.sortSessions();
+  return a;
+}
+const cr01Row = db => (db.sessions || []).find(s => s && s.id === 'jY') || null;
+/* The edit: reps 8 to 9 and knee to `knee`, re-saved through the real edit path. */
+function cr01Edit(a, knee){
+  a.DB.draft = null;
+  a.__sandbox.editSession(a.DB.sessions.indexOf(cr01Row(a.DB)));
+  a.DB.draft.entries[0].sets[0].r = '9';
+  a.DB.draft.jointCheck = Object.assign({}, a.DB.draft.jointCheck, { knee });
+  a.__sandbox.finishWorkout();
+  return clone(a.DB);
+}
+const cr01Pick = db => { const s = cr01Row(db); return s ? { r: s.entries[0].sets[0].r, jc: jn5Plain(s.jointCheck) } : null; };
+{
+  const r = {};
+  let threw = null;
+  try {
+    /* Direction 1: A answers "Not yet"; B, which never received it, re-saves an edit (knee 3 to 1, so only
+       the answer pauses the next Joints day). */
+    const A = cr01Device(), B = cr01Device();
+    A.__sandbox.setMorningCheck('jY', '0');
+    const a1 = clone(A.DB), b1 = cr01Edit(B, 1);
+    const m1 = A.mergeDB(clone(a1), clone(b1)), m2 = A.mergeDB(clone(b1), clone(a1));
+    r.d1 = [cr01Pick(m1), cr01Pick(m2)];
+    r.d1Replay = [A.mergeDB(clone(a1), clone(m1)), A.mergeDB(clone(m1), clone(b1)), A.mergeDB(clone(m1), clone(m1))].map(cr01Pick);
+    A.DB = A.mergeDB(clone(b1), clone(a1));
+    const gate = A.__sandbox.jointGate(JN, null);
+    r.gate = gate && { paused: gate.paused, morningFalse: gate.morningFalse, max: gate.max };
+    /* Direction 2: B's edit lands a minute before A, still holding the old copy, taps "Yes". */
+    const C = cr01Device(), D = cr01Device();
+    const d2 = cr01Edit(D, 4);
+    cr01Row(d2).mtime = C.__sandbox.Date.now() - 60000;
+    C.__sandbox.setMorningCheck('jY', '1');
+    const c2 = clone(C.DB);
+    r.tapMtime = cr01Row(c2).mtime;
+    const n1 = C.mergeDB(clone(c2), clone(d2)), n2 = C.mergeDB(clone(d2), clone(c2));
+    r.d2 = [cr01Pick(n1), cr01Pick(n2)];
+    r.d2Replay = [C.mergeDB(clone(c2), clone(n1)), C.mergeDB(clone(n1), clone(c2)), C.mergeDB(clone(d2), clone(n2))].map(cr01Pick);
+  } catch(e){ threw = e.message; }
+  const want1 = canon({ r: '9', jc: { knee: 1, morning: false } }), want2 = canon({ r: '9', jc: { knee: 4, morning: true } });
+  ok('JNT-04 CR-01 concurrent: an answer on one device and an edit re-saved on another both survive, in either merge order, and replaying either stale copy changes nothing',
+     !threw && r.d1.concat(r.d1Replay).every(x => canon(x) === want1) && r.d2.concat(r.d2Replay).every(x => canon(x) === want2), { threw, r });
+  ok("JNT-04 CR-01 concurrent (gate): after the merge, the dropped-by-overwrite \"Not yet\" still pauses the next Joints day's ⬆ Add weight",
+     !threw && canon(r.gate) === canon({ paused: true, morningFalse: true, max: 1 }), { threw, r });
+  ok('JNT-04 CR-01 concurrent (no re-stamp): the tap leaves the row mtime at 1000, so a stale copy can never carry its sets over a newer edit',
+     !threw && r.tapMtime === 1000, { threw, r });
+}
+/* An answer as the merge reads it, computed here independently of the app: the clock is a positive
+   finite number or 0, and on a tie false beats true. */
+function cr01Ans(s){
+  const jc = s && s.jointCheck;
+  if(!jc || typeof jc !== 'object' || Array.isArray(jc) || typeof jc.morning !== 'boolean') return null;
+  const at = typeof jc.morningAt === 'number' && isFinite(jc.morningAt) && jc.morningAt > 0 ? jc.morningAt : 0;
+  return { v: jc.morning, at };
+}
+const cr01Over = (a, b) => a.at !== b.at ? a.at > b.at : (a.v === false && b.v === true);
+function cr01Db(cr, row, updatedAt){
+  const d = cr.blank();
+  d.sessions = row ? [row] : [];
+  d.updatedAt = updatedAt;
+  return d;
+}
+const cr01Perms = xs => xs.length <= 1 ? [xs] : xs.flatMap((x, i) => cr01Perms(xs.slice(0, i).concat(xs.slice(i + 1))).map(p => [x].concat(p)));
+{
+  /* Seeded three-replica laws (overlay #97, #95): every order and both groupings give the answer that is the
+     maximum over every copy, the rest of the row from the copy with the newest mtime (all distinct here),
+     and a merge of the result with itself or with any input changes nothing. Copies may lack the row (a
+     hard delete), be tombstones, carry no answer, or carry a clock that is missing, zero or not a number. */
+  const cr = loadApp(APP_PATH);
+  const rand = mulberry32(20261213);
+  const AT = [undefined, 0, 5, 5, 9, '9e99', -1, null];
+  const fails = [];
+  let checked = 0;
+  for(let n = 0; n < 150; n++){
+    const mt = [100, 200, 300].sort(() => rand() - 0.5);
+    const reps = [];
+    const dbs = [0, 1, 2].map(i => {
+      if(rand() < 0.15) return cr01Db(cr, null, 10 + i);
+      const row = { id: 'jL', workout: JN, date: dayOff(-1), endedAt: 5, extras: {}, mtime: mt[i],
+        entries: [{ name: 'Step-down', sets: [{ w: '8', r: String(10 + i), skipped: false }] }] };
+      if(rand() < 0.25) row.deletedAt = 50;
+      const p = rand();
+      if(p < 0.7){
+        row.jointCheck = { knee: i, morning: rand() < 0.5 };
+        const at = AT[Math.floor(rand() * AT.length)];
+        if(at !== undefined) row.jointCheck.morningAt = at;
+      } else if(p < 0.85) row.jointCheck = { knee: i };
+      reps.push(row);
+      return cr01Db(cr, row, 10 + i);
+    });
+    if(!reps.length) continue;
+    const answers = reps.map(cr01Ans).filter(Boolean);
+    const want = answers.length ? answers.reduce((b, x) => cr01Over(x, b) ? x : b) : null;
+    const top = reps.reduce((b, x) => x.mtime > b.mtime ? x : b);
+    cr01Perms([0, 1, 2]).forEach(([x, y, z]) => [false, true].forEach(lw => {
+      const g1 = cr.mergeDB(cr.mergeDB(clone(dbs[x]), clone(dbs[y]), lw), clone(dbs[z]), lw);
+      const g2 = cr.mergeDB(clone(dbs[x]), cr.mergeDB(clone(dbs[y]), clone(dbs[z]), lw), lw);
+      [g1, g2].forEach((g, gi) => {
+        checked++;
+        const s = (g.sessions || []).find(q => q && q.id === 'jL');
+        const got = cr01Ans(s);
+        const okAns = want ? (got && got.v === want.v && got.at === want.at) : got === null;
+        const okRow = s && s.entries[0].sets[0].r === top.entries[0].sets[0].r && !!s.deletedAt === !!top.deletedAt
+          && (s.jointCheck && 'knee' in s.jointCheck ? s.jointCheck.knee : null) === (top.jointCheck && 'knee' in top.jointCheck ? top.jointCheck.knee : null);
+        const again = [g].concat(dbs).every(d => canon((cr.mergeDB(clone(d), clone(g), lw).sessions || []).find(q => q && q.id === 'jL')) === canon(s)
+          && canon((cr.mergeDB(clone(g), clone(d), lw).sessions || []).find(q => q && q.id === 'jL')) === canon(s));
+        if(!(okAns && okRow && again) && fails.length < 3) fails.push({ n, order: [x, y, z], lw, gi, want, got, okRow, again });
+      });
+    }));
+  }
+  ok('JNT-04 CR-01 laws: over 150 seeded three-replica fixtures, every order and both groupings give the newest answer across every copy (false wins a clock tie, a missing answer never erases one), the rest of the row from the newest mtime, and re-merging the result with itself or any input changes nothing',
+     checked > 1000 && fails.length === 0, { checked, fails });
+}
+{
+  const cr = loadApp(APP_PATH);
+  const row = (mtime, jc, extra) => Object.assign({ id: 'jT', workout: JN, date: dayOff(-1), endedAt: 5, extras: {}, mtime,
+    entries: [{ name: 'Step-down', sets: [{ w: '8', r: String(mtime), skipped: false }] }] }, jc ? { jointCheck: jc } : {}, extra || {});
+  const answerIn = db => cr01Ans((db.sessions || []).find(q => q && q.id === 'jT'));
+  const everyWay = dbs => {
+    const out = [];
+    cr01Perms([0, 1, 2]).forEach(([x, y, z]) => [false, true].forEach(lw => {
+      out.push(cr.mergeDB(cr.mergeDB(clone(dbs[x]), clone(dbs[y]), lw), clone(dbs[z]), lw));
+      out.push(cr.mergeDB(clone(dbs[x]), cr.mergeDB(clone(dbs[y]), clone(dbs[z]), lw), lw));
+    }));
+    return out;
+  };
+  /* A tie on every clock the merge compares: the same row mtime, the same updatedAt, the same answer clock. */
+  const tie = [true, false, true].map(v => cr01Db(cr, row(500, { morning: v, morningAt: 7 }), 900));
+  const tieAns = everyWay(tie).map(answerIn);
+  ok('JNT-04 CR-01 tie: three copies tied on the row mtime, updatedAt and the answer clock give "Not yet" in every order and grouping',
+     tieAns.length === 24 && tieAns.every(x => x && x.v === false && x.at === 7), tieAns.slice(0, 3));
+  /* Answered on A, deleted on B without the answer, restored on C from B's copy: the restored row keeps it. */
+  const restore = [cr01Db(cr, row(1, { morning: false, morningAt: 5 }), 10), cr01Db(cr, row(2, null, { deletedAt: 2 }), 20), cr01Db(cr, row(3), 30)];
+  const restored = everyWay(restore).map(db => (db.sessions || []).find(q => q && q.id === 'jT'));
+  ok('JNT-04 CR-01 tombstone: an answer given before a delete survives a newer tombstone and a newer restore that never held it, in every order and grouping',
+     restored.length === 24 && restored.every(s => s && !s.deletedAt && s.entries[0].sets[0].r === '3' && s.jointCheck && s.jointCheck.morning === false && s.jointCheck.morningAt === 5),
+     restored.slice(0, 2));
+  /* A copy from before the answer had a clock (row touched, no morningAt) against a clocked answer on an
+     older row: the newer row stays, and the clocked answer wins it. */
+  const legacy = cr.mergeDB(cr01Db(cr, row(5000, { morning: true }), 10), cr01Db(cr, row(1000, { morning: false, morningAt: 3000 }), 20));
+  const ls = (legacy.sessions || []).find(q => q && q.id === 'jT');
+  ok('JNT-04 CR-01 unclocked answer: an answer stored without morningAt loses to any stamped one, and the row still comes from the newer mtime',
+     !!ls && ls.entries[0].sets[0].r === '5000' && ls.jointCheck.morning === false && ls.jointCheck.morningAt === 3000, ls && ls.jointCheck);
+  /* An older build merges whole rows (the frozen mergeDB_legacy stands in for it): its copy without the
+     answer can win the cloud, and the next merge on a current build puts the answer back. */
+  const cloud = cr01Db(cr, row(1000, { knee: 2, morning: true, morningAt: 4000 }), 100);
+  const oldDevice = cr01Db(cr, row(1000, { knee: 2 }), 200);
+  const oldWrite = cr.mergeDB_legacy(clone(cloud), clone(oldDevice));
+  const healed = cr.mergeDB(clone(oldWrite), clone(cloud));
+  const oldRow = (oldWrite.sessions || []).find(q => q && q.id === 'jT'), healedRow = (healed.sessions || []).find(q => q && q.id === 'jT');
+  ok('JNT-04 CR-01 older build: a whole-row merge from a build without the answer clock can drop the answer from the cloud, and the next current merge puts it back',
+     !!oldRow && !!healedRow && canon(oldRow.jointCheck) === canon({ knee: 2 }) && canon(healedRow.jointCheck) === canon({ knee: 2, morning: true, morningAt: 4000 }),
+     { old: oldRow && oldRow.jointCheck, healed: healedRow && healedRow.jointCheck });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    /* A stored clock that runs ahead (another device, or a hand-edited backup): Change answer still wins. */
+    const a = jnApp(x => jn5Add(x, 'jn-f', { jointCheck: { morning: true, morningAt: 1e15 } }));
+    const other = clone(a.DB);
+    a.__sandbox.setMorningCheck('jn-f', '0');
+    r.at = jn5Row(a.DB, 'jn-f').jointCheck.morningAt;
+    const m = a.mergeDB(clone(other), clone(a.DB));
+    r.merged = jn5Row(m, 'jn-f').jointCheck;
+    /* A re-saved edit keeps the stored clock exactly, so an old answer never looks new. */
+    Object.assign(r, { resave: jn4EditResave(jnApp(), { knee: 2, morning: true, morningAt: 4242 }).saved });
+  } catch(e){ threw = e.message; }
+  ok('JNT-04 CR-01 clock: Change answer moves the clock past a stored one that runs ahead and wins the merge, and a re-saved edit keeps the stored clock unchanged',
+     !threw && r.at === 1e15 + 1 && canon(r.merged) === canon({ morning: false, morningAt: 1e15 + 1 })
+     && canon(r.resave) === canon({ knee: 2, morning: true, morningAt: 4242 }), { threw, r });
 }
 {
   const r = {};

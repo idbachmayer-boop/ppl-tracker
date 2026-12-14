@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-QId77IcqLmmkVFNhINbNR5JrSRThLMr98t618fyLrqY=' https://www.gstatic.com/firebasejs/10.14.1/ https://apis.google.com/js/api.js https://apis.google.com/_/scs/abc-static/; connect-src https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://api.open-meteo.com https://geocoding-api.open-meteo.com; frame-src https://ppl-tracker-a1d87.firebaseapp.com/__/auth/; img-src 'self' data:; style-src 'self' 'unsafe-inline'; manifest-src blob:; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-GBNNzW7ajoMdZ9FUvx7/28zicFynFotU/Hkvzv1rxDI=' https://www.gstatic.com/firebasejs/10.14.1/ https://apis.google.com/js/api.js https://apis.google.com/_/scs/abc-static/; connect-src https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://api.open-meteo.com https://geocoding-api.open-meteo.com; frame-src https://ppl-tracker-a1d87.firebaseapp.com/__/auth/; img-src 'self' data:; style-src 'self' 'unsafe-inline'; manifest-src blob:; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -931,9 +931,16 @@ function softRestore(arr, pred){
 }
 /* Age out heavy payloads on long-dead rows but ALWAYS keep the stub (dropping it would let a stale
    device resurrect the row). Called from save(); cheap, and bounded by the number of dead rows. */
+/* The next-morning answer is the one part of jointCheck a stub keeps: the merge carries it onto every
+   copy of the row, so dropping it here would only have the next merge put it back (CR-01). */
 function pruneDeleted(){
   const cutoff = Date.now() - DELETE_PAYLOAD_KEEP_MS;
-  (DB.sessions||[]).forEach(s=>{ if(s.deletedAt && s.deletedAt<cutoff && ((s.entries && s.entries.length) || 'jointCheck' in s)){ s.entries=[]; s.stairs=null; s.extras={}; s.note=''; delete s.jointCheck; } });
+  const extra = jc => !jc || typeof jc !== 'object' || Array.isArray(jc) || Object.keys(jc).some(k=> k !== 'morning' && k !== 'morningAt');
+  (DB.sessions||[]).forEach(s=>{ if(s.deletedAt && s.deletedAt<cutoff && ((s.entries && s.entries.length) || ('jointCheck' in s && extra(s.jointCheck)))){
+    const ans = morningAnswerOf(s);
+    s.entries=[]; s.stairs=null; s.extras={}; s.note=''; delete s.jointCheck;
+    if(ans){ s.jointCheck = { morning: ans.v }; if(ans.at > 0) s.jointCheck.morningAt = ans.at; }
+  } });
 }
 
 /* ── Local snapshot ring — the undo buffer that was missing when a bad sync wiped 4 days of data.
@@ -2603,16 +2610,21 @@ function jointMorningCardHTML(s){
     </div>`;
 }
 /* Answer the S7 question on a finished Joints session: '1' stores true, '0' an explicit false (absence
-   never means "off"). Synced data (D-07), so the row is stamped with touch() and persisted with save().
-   An unknown or deleted id, a skipped or non-Joints session, or any other value changes nothing. */
+   never means "off"). Synced data (D-07), persisted with save(). The answer has its own clock,
+   `morningAt`, and the row's mtime is left alone: one tap must never carry this device's copy of the
+   sets and pain values over an edit made elsewhere (11.1-REVIEW CR-01). mergeMorningAnswers settles the
+   answer apart from the row. The clock always moves past the stored one, so Change answer wins even
+   against a copy stamped by a clock that runs ahead. An unknown or deleted id, a skipped or non-Joints
+   session, or any other value changes nothing. */
 function setMorningCheck(id, v){
   if(v !== '0' && v !== '1') return;
   const s = (DB.sessions||[]).find(z=> z && z.id === id);
   if(!s || !isLive(s) || s.skipped) return;
   if(typeof s.workout !== 'string' || !Object.prototype.hasOwnProperty.call(PROGRAM, s.workout) || PROGRAM[s.workout].group !== 'joints') return;
   if(!s.jointCheck || typeof s.jointCheck !== 'object' || Array.isArray(s.jointCheck)) s.jointCheck = {};
+  const was = morningAnswerOf(s);
   s.jointCheck.morning = (v === '1');
-  touch(s);
+  s.jointCheck.morningAt = Math.max(Date.now(), (was ? was.at : 0) + 1);
   save();
   toast(v === '1' ? 'Logged: back to normal' : 'Logged: not back to normal');
   render();
@@ -2876,11 +2888,12 @@ function finishWorkout(){
   /* The after-session check (JNT-04): only its valid parts reach the session, and nothing answered means
      no field at all. The next-morning answer is given on Today, never here, so a re-saved edit takes it
      from the stored row, read before that row is dropped below, even when it was answered after the
-     edit was opened (Pitfall 7). */
+     edit was opened (Pitfall 7). Its clock comes with it unchanged, so the re-save never makes an old
+     answer look new; a row saved without one still gets it back from the merge (CR-01). */
   const check = cleanJointCheck(d.jointCheck, false);
   const storedRow = d.editRef ? (DB.sessions||[]).find(z=> z && z.id === d.editRef) : null;
-  const storedMorning = storedRow ? cleanJointCheck(storedRow.jointCheck, true).morning : undefined;
-  if(typeof storedMorning === 'boolean') check.morning = storedMorning;
+  const storedMorning = storedRow ? morningAnswerOf(storedRow) : null;
+  if(storedMorning){ check.morning = storedMorning.v; if(storedMorning.at > 0) check.morningAt = storedMorning.at; }
   const sess = {
     id: d.editRef || ('w'+Date.now().toString(36)+Math.random().toString(36).slice(2,5)),
     workout:d.workout, date:d.date,
@@ -5513,6 +5526,48 @@ function mergeExercises(r, l, localNewer){
 function equipClock(x){
   return (x && typeof x === 'object' && EQUIP_TYPES.indexOf(x.equip) >= 0 && isFinite(+x.equipAt)) ? +x.equipAt : -1;
 }
+/* The next-morning answer on a session row (JNT-04, CR-01): { v, at } when jointCheck holds `morning` as
+   a boolean, else null. `at` is the answer's own clock, `morningAt`, and 0 when it is missing or is not a
+   positive finite number, so an answer stamped before the clock existed loses to any stamped one. */
+function morningAnswerOf(s){
+  const jc = s && typeof s === 'object' ? s.jointCheck : null;
+  if(!jc || typeof jc !== 'object' || Array.isArray(jc)) return null;
+  const own = k => Object.prototype.hasOwnProperty.call(jc, k);
+  if(!own('morning') || typeof jc.morning !== 'boolean') return null;
+  const at = own('morningAt') && typeof jc.morningAt === 'number' && isFinite(jc.morningAt) && jc.morningAt > 0 ? jc.morningAt : 0;
+  return { v: jc.morning, at };
+}
+/* The next-morning answer merges apart from its row (11.1-REVIEW CR-01). A session row merges whole by
+   mtime, and the answer is a tap on Today the next morning, often on another device. So the answer is
+   chosen across every copy of the row on both sides, whichever copy won the row: the newer `at` wins, and
+   on a tie "Not yet" (false) beats "Yes", because false pauses the next Joints day's ⬆ Add weight. A copy
+   without an answer never erases one. The result depends only on the set of copies, so it is the same in
+   either order and in any grouping. It runs on tombstones too, because Recently deleted can restore one;
+   pruneDeleted keeps the answer on a stub for the same reason. A row that changes is a new object, never
+   the input. */
+function mergeMorningAnswers(r, l, rows){
+  if(!Array.isArray(rows)) return rows;
+  const over = (a, b) => a.at !== b.at ? a.at > b.at : (a.v === false && b.v === true);
+  const best = new Map();
+  [r.sessions, l.sessions].forEach(list => (Array.isArray(list) ? list : []).forEach(s => {
+    const ans = morningAnswerOf(s);
+    if(!ans) return;
+    const k = sessKey(s), prev = best.get(k);
+    if(!prev || over(ans, prev)) best.set(k, ans);
+  }));
+  if(!best.size) return rows;
+  return rows.map(s => {
+    if(!s || typeof s !== 'object') return s;
+    const b = best.get(sessKey(s));
+    if(!b) return s;
+    const cur = morningAnswerOf(s);
+    if(cur && cur.v === b.v && cur.at === b.at) return s;
+    const jc = (s.jointCheck && typeof s.jointCheck === 'object' && !Array.isArray(s.jointCheck)) ? Object.assign({}, s.jointCheck) : {};
+    jc.morning = b.v;
+    if(b.at > 0) jc.morningAt = b.at; else delete jc.morningAt;
+    return Object.assign({}, s, { jointCheck: jc });
+  });
+}
 /* localWins: on a straight tie (same updatedAt) prefer `local`. Used after a round trip so
    keystrokes typed while the transaction was in flight aren't discarded. */
 function mergeDB(remote, local, localWins){
@@ -5536,6 +5591,8 @@ function mergeDB(remote, local, localWins){
   const newer = localNewer ? l : r, older = localNewer ? r : l;
   const out = Object.assign({}, blank(), older, newer); // start from newer's scalars, guarantee all blank() keys
   mergeCollections(r, l, localNewer, out);
+  /* CR-01 (Phase 11.1): a session's next-morning answer merges by its own clock, apart from its row. */
+  out.sessions = mergeMorningAnswers(r, l, out.sessions);
   /* EQUIP-03: the exercise registry merges per row, never whole from the newer side. */
   out.exercises = mergeExercises(r, l, localNewer);
   /* draft: device-local (D-04), removed from every merge result below. The 2026-07-25 loop — a stale
