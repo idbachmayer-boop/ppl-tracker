@@ -13357,8 +13357,8 @@ const JN_SEC_COLS = 'grid-template-columns:20px 1fr 16px 24px 24px';
       return /\bfmtSet\(/.test(f2StripJs(Function.prototype.toString.call(f)));
     }).sort();
   } catch(e){ threw = e.message; }
-  ok('JNT-03 sweep: only exerciseHistory, previewRows and viewHistory still call the plain set formatter (plan 03 converts them)',
-     !threw && JSON.stringify(callers) === '["exerciseHistory","previewRows","viewHistory"]', { threw, callers });
+  ok('JNT-03 sweep: only exerciseHistory and previewRows still call the plain set formatter (plan 03 converts them)',
+     !threw && JSON.stringify(callers) === '["exerciseHistory","previewRows"]', { threw, callers });
 }
 /* The two guards Ian cannot see fail, each mutated in one app instance through the harness transform. */
 function jnMutApp(find, replace, seed){
@@ -13401,6 +13401,148 @@ function jnRetype(a, equip){ a.exRow(a.__sandbox.exEnsure('Step-down')).equip = 
   } catch(e){ threw = e.message; }
   ok("JNT-03 mutant (equipTagText kind branch): without it the first keystroke turns 'step height · cm' back into 'bodyweight'",
      !threw && r.real === 'step height · cm' && r.changed === true && r.mutant === 'bodyweight', { threw, r });
+}
+
+/* ── JNT-03: History, PRs and the toast never read a step height as a load (Phase 11.1, plan 03) ──
+   Session A holds a step-down at 8 cm and session B one at 10 cm. The Pallof press beside them is the
+   loaded control: it must still earn its PR, so a guard that dropped every Joints row fails too. */
+function jn3Pair(a, opts){
+  const o = opts || {};
+  const set = (w, r) => ({ w: String(w), r: String(r), skipped: false });
+  const mk = (id, n, h, p, at) => {
+    const entries = [{ name: 'Step-down', sets: [set(h, 10), set(h, 10)] }, { name: '45° back extension', sets: [] }];
+    if(!o.noPallof) entries.push({ name: 'Pallof press', sets: [set(p, 10)] });
+    const s = jnSession(id, n, entries);
+    s.endedAt = at;
+    return s;
+  };
+  const A = mk('jA', -8, 8, 15, 200), B = mk('jB', -1, 10, 17.5, 300);
+  a.DB.sessions.push(A, B);
+  a.__sandbox.sortSessions();
+  return { A, B };
+}
+/* One History line: from its exercise's <strong> name to the next <strong>. */
+function jn3Line(html, name){
+  const s = String(html || ''), at = s.indexOf(`<strong>${name}</strong>`);
+  if(at < 0) return null;
+  const next = s.indexOf('<strong>', at + 8);
+  return s.slice(at, next < 0 ? s.length : next);
+}
+function jn3Open(a, s){ a.__sandbox.toggleHist(a.DB.sessions.indexOf(s)); return a.viewHistory(); }
+const JN3_PR_GUARD = "if(exKind(e) !== '') return;   // a step height or a hold time is never a load (JNT-03)";
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    const { B } = jn3Pair(a);
+    const h = jn3Open(a, B);
+    r.step = jn3Line(h, 'Step-down');
+    r.pallof = jn3Line(h, 'Pallof press');
+  } catch(e){ threw = e.message; }
+  ok("JNT-03 tracer: History reads the 10 cm step-down as '10 cm×10, 10 cm×10 · each leg' with no trophy, and the Pallof press line says each side",
+     !threw && !!r.step && r.step.includes('10 cm×10, 10 cm×10 <span class="muted">· each leg</span>') && !r.step.includes('🏆')
+       && !!r.pallof && r.pallof.includes('<span class="muted">· each side</span>'), { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    const { B } = jn3Pair(a);
+    const prs = a.exercisePRs();
+    r.step = prs.filter(p => p.id === a.exKey('Step-down')).length;
+    const pal = prs.find(p => p.id === a.exKey('Pallof press'));
+    r.pallof = pal ? pal.v : null;
+    const idx = a.prSetIndex();
+    r.isStep = idx.isPR(B, B.entries[0], 0);
+    r.isPallof = idx.isPR(B, B.entries[2], 0);
+  } catch(e){ threw = e.message; }
+  ok('JNT-03 PRs: a step-down at 10 cm after 8 cm is in neither exercisePRs nor prSetIndex, and the Pallof press beside it keeps its 17.5 PR and trophy',
+     !threw && r.step === 0 && r.pallof === 17.5 && r.isStep === false && r.isPallof === true, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    jn3Pair(a);
+    const d = jnStart(a);
+    d.entries[0].sets = [{ w: '12', r: '10', skipped: false }];
+    a.__sandbox.confettiBurst = () => {};   // the harness canvas has no 2D context, and a wrong PR would fire it
+    a.finishWorkout();
+    r.toast = a.__sandbox.document.getElementById('toast').textContent;
+    const saved = a.DB.sessions.find(s => s.workout === JN && s.id !== 'jA' && s.id !== 'jB');
+    r.saved = !!saved;
+    r.prs = saved ? (saved.prs || []) : null;
+  } catch(e){ threw = e.message; }
+  ok('JNT-03 toast: finishing a Joints workout with a 12 cm step-down, higher than every earlier step, toasts no Step-down PR and stamps none',
+     !threw && r.saved === true && typeof r.toast === 'string' && r.toast.length > 0 && !r.toast.includes('Step-down')
+       && Array.isArray(r.prs) && !r.prs.includes('Step-down'), { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = loadApp(APP_PATH);
+    a.DB = a.blank();
+    a.DB.routineMode = '4day';
+    jn3Pair(a, { noPallof: true });
+    const html = a.renderWeekReview();
+    r.joints = html.includes(JN);
+    r.pr = html.includes('🏆 PR');
+  } catch(e){ threw = e.message; }
+  ok("JNT-03 Week in Review: a Joints week whose only higher number is a step height gets no PR tag",
+     !threw && r.joints === true && r.pr === false, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    const s = jnSession('jO', -2, [{ name: 'Step-down', sets: [] }, { name: '45° back extension', sets: [] },
+      { name: 'Pallof press', deload: true, note: 'felt fine', sets: [{ w: '12', r: '10', skipped: false }] }]);
+    s.endedAt = 250;
+    a.DB.sessions.push(s);
+    a.__sandbox.sortSessions();
+    r.line = jn3Line(jn3Open(a, s), 'Pallof press');
+    r.at = ['12×10', '· each side', '(deload)', 'felt fine'].map(t => r.line ? r.line.indexOf(t) : -1);
+  } catch(e){ threw = e.message; }
+  ok('JNT-03 order: a Joints entry reads its sets, then · each side, then the deload mark, then the note',
+     !threw && r.at.every(n => n >= 0) && r.at.every((n, i) => i === 0 || n > r.at[i - 1]), { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    const s = { id: 'jP', workout: 'PUSH 1', date: dayOff(-2), endedAt: 260,
+      entries: [{ name: 'Barbell bench press', sets: [{ w: '135', r: '8', skipped: false }] }],
+      extras: { abs: { name: 'Dead bug', sets: [{ w: '0', r: '10', skipped: false }] } } };
+    a.DB.sessions.push(s);
+    a.__sandbox.sortSessions();
+    const h = jn3Open(a, s);
+    r.deadBug = h.includes('Dead bug</strong> — BW×10');
+    r.side = h.includes('each side') || h.includes('each leg');
+  } catch(e){ threw = e.message; }
+  ok("JNT-03 scope: the abs accessory 'Dead bug' on a PUSH day keeps plain reps in History, with no each-side words",
+     !threw && r.deadBug === true && r.side === false, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const real = jnApp();
+    jn3Pair(real);
+    r.once = real.__src.split(JN3_PR_GUARD).length - 1;
+    r.real = real.exercisePRs().filter(p => p.id === real.exKey('Step-down')).length;
+    const m = jnMutApp(JN3_PR_GUARD, 'if(false) return;', b => jn3Pair(b));
+    r.changed = m.changed;
+    const sd = m.a.exercisePRs().find(p => p.id === m.a.exKey('Step-down'));
+    r.mutant = sd ? sd.v : null;
+  } catch(e){ threw = e.message; }
+  ok('JNT-03 mutant (exercisePRs kind guard): without it the 10 cm step-down is listed as a 10 lb PR',
+     !threw && r.once === 1 && r.real === 0 && r.changed === true && r.mutant === 10, { threw, r });
 }
 
 /* Every async block must settle before the summary prints or the process exits; asyncBlock()

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-C850UDUVPPHDiaWJVKQxuEqI2KuDaHaV4ctImo2u3X8=' https://www.gstatic.com/firebasejs/10.14.1/ https://apis.google.com/js/api.js https://apis.google.com/_/scs/abc-static/; connect-src https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://api.open-meteo.com https://geocoding-api.open-meteo.com; frame-src https://ppl-tracker-a1d87.firebaseapp.com/__/auth/; img-src 'self' data:; style-src 'self' 'unsafe-inline'; manifest-src blob:; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-eCl2nxBqFgbw1mAwZTgV30NrfWg+XeL1eSWQzw6cVMU=' https://www.gstatic.com/firebasejs/10.14.1/ https://apis.google.com/js/api.js https://apis.google.com/_/scs/abc-static/; connect-src https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://api.open-meteo.com https://geocoding-api.open-meteo.com; frame-src https://ppl-tracker-a1d87.firebaseapp.com/__/auth/; img-src 'self' data:; style-src 'self' 'unsafe-inline'; manifest-src blob:; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1701,6 +1701,7 @@ const prEligible = (rng, x) => !rng || (+x.r >= rng.lo && +x.r <= rng.hi);
 function exercisePRs(){
   const map={};
   liveSessions().forEach(s=>{ if(s.skipped) return; const rngs=sessionRanges(s); sessionExercises(s).forEach(e=>{
+    if(exKind(e) !== '') return;   // a step height or a hold time is never a load (JNT-03)
     const rng=rngs.get(e);
     const key = exKey(e);
     e.sets.forEach(x=>{ if(x.skipped || x.r==='' || !prEligible(rng,x)) return; const v=setLoad(x); if(v>0 && (!map[key] || v>map[key].v)) map[key]={v, w:x.w, r:x.r, date:s.date}; }); }); });
@@ -1716,6 +1717,7 @@ function prSetIndex(){
   liveSessions().forEach(s=>{ if(s.skipped) return;
     const marks=new Set(), rngs=sessionRanges(s);
     sessionExercises(s).forEach(e=>{
+      if(exKind(e) !== '') return;   // the same exercise-level skip as exercisePRs, so the two never disagree
       let topV=0, topK=-1; const rng=rngs.get(e);
       e.sets.forEach((x,k)=>{
         if(x.skipped || x.r==='' || !prEligible(rng,x)) return;   // same gate as exercisePRs — these two must never disagree
@@ -2696,7 +2698,7 @@ function finishWorkout(){
   let prs=[];
   if(!hist){
     const rngs=sessionRanges(sess);
-    sessionExercises(sess).forEach(e=>{ let best=0; const rng=rngs.get(e);
+    sessionExercises(sess).forEach(e=>{ if(exKind(e) !== '') return; let best=0; const rng=rngs.get(e);   // cm and seconds never toast a PR
       e.sets.forEach(z=>{ if(!z.skipped && z.r!=='' && prEligible(rng,z)){ const v=setLoad(z); if(v>best) best=v; } });
       if(best>0 && best>(prior[e.name]||0)) prs.push({name:e.name, v:best, prev:prior[e.name]||0}); });
     if(prs.length) sess.prs = prs.map(p=>p.name);
@@ -2861,14 +2863,17 @@ function viewHistory(){
       right = `<span class="muted">${s.durationMin?esc(String(s.durationMin))+' min · ':''}${e_count(s)} sets ${ph(open?'caret-up':'caret-down')}</span>`;
       if(open){
         /* 🏆 sits on the set that actually set the record, so you can see which one it was. */
-        const setsOf = e => e.sets.map((x,k)=> x.skipped ? '<em>skip</em>' : esc(fmtSet(x.w,x.r)) + (prIdx.isPR(s, e, k) ? ' 🏆' : '')).join(', ');
+        const setsOf = e => e.sets.map((x,k)=> x.skipped ? '<em>skip</em>' : esc(fmtSetFor(e, x.w, x.r)) + (prIdx.isPR(s, e, k) ? ' 🏆' : '')).join(', ');
+        /* A Joints-day main entry logged each side says so after its sets, before any deload or note. Built
+           only from sideLabel's two fixed strings; extras never get it (the abs Dead bug keeps plain reps). */
+        const sideOf = e => { const lbl = sideLabel(exSide(e, s.workout)); return lbl ? ` <span class="muted">· ${lbl}</span>` : ''; };
         const lines = (s.entries||[]).map(e=>{
           /* A skipped exercise reads as skipped, with its reason, through the same text as the card (D-15).
              Only the boolean `true` counts; anything else keeps the ordinary line below. */
           if(e && e.skipped === true)
             return `<strong>${esc(e.name)}</strong> — <span class="muted">${skipTailHTML(e, k => prIdx.isPR(s, e, k))}</span>${e.deload?' <em>(deload)</em>':''}${e.note?` <span class="muted">· ${esc(e.note)}</span>`:''}`;
           const setStr = setsOf(e);
-          return `<strong>${esc(e.name)}</strong> — ${setStr||'—'}${e.deload?' <em>(deload)</em>':''}${e.note?` <span class="muted">· ${esc(e.note)}</span>`:''}`;
+          return `<strong>${esc(e.name)}</strong> — ${setStr||'—'}${setStr?sideOf(e):''}${e.deload?' <em>(deload)</em>':''}${e.note?` <span class="muted">· ${esc(e.note)}</span>`:''}`;
         });
         if(s.stairs && !s.stairs.skipped && s.stairs.seconds!=='' && s.stairs.seconds!=null)
           lines.push(`<strong>🪜 Stair Stepper</strong> — level ${esc(String(s.stairs.level||'—'))}, ${fmtMS(s.stairs.seconds)}`);
