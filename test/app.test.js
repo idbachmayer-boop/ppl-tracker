@@ -5434,6 +5434,24 @@ function f2Corpus(){
       out.push({ label, html: appHtml(a) });
     });
   }
+  /* 11.1-01: the Joints day's Log screen, with the optional throw off (its quiet line and Add it) and
+     added (its full card). Built through the real startWorkout. The name is spelled out: the JNT
+     section's JN const is declared far below. */
+  {
+    const appHtml = a => a.__sandbox.document.getElementById('app').innerHTML || '';
+    [['Train → Log: Joints draft, throw off', () => {}],
+     ['Train → Log: Joints draft, throw added', a => { a.__sandbox.addOptionalSlot(6); }]].forEach(([label, after]) => {
+      const a = loadApp(APP_PATH);
+      try {
+        a.DB = populatedDB(a); a.DB.routineMode = '4day';
+        a.__sandbox.startWorkout('SPECIALIZED — JOINTS');
+        after(a);
+        a.go('train'); a.setSub('log');
+      } catch(e){ /* the checks read whatever rendered */ }
+      out.push({ label, html: appHtml(a) });
+    });
+  }
+
   f2Corpus.cache = out;
   return out;
 }
@@ -12750,6 +12768,180 @@ const jnLiveAliases = a => (a.DB.exercises || []).filter(r => r && !r.deletedAt)
      { threw, r });
   ok('JNT-01 (never remembered): a new Joints draft after a seven-entry session starts with the throw off again',
      !threw && r.nextOff === true, { threw, r });
+}
+
+{
+  let r = null, threw = null;
+  try {
+    const a = jnApp();
+    r = a.PROGRAM[JN].slots.map(s => s.examples);
+  } catch(e){ threw = e.message; }
+  const want = [
+    ['Step-down', 'Partial-range leg extension', 'Spanish squat (shallow)'],
+    ['45° back extension', 'Reverse hyper', 'Bird dog'],
+    ['Pallof press', 'Band Pallof press', 'Half-kneeling band hold'],
+    ['Cable hip abduction', 'Hip abduction machine', 'Side-lying or banded abduction'],
+    ['Cable external rotation', 'Side-lying dumbbell rotation', 'Band external rotation', 'Wall slide'],
+    ['Side plank', 'Knees-bent side plank', 'Dead bug'],
+    ['Medicine-ball rotational throw', 'Cable rotation (fast, light)', 'Band rotation (fast)'],
+  ];
+  ok('JNT-02: every Joints slot offers its spec alternates in order, primary first',
+     !threw && JSON.stringify(r) === JSON.stringify(want), { threw, r });
+}
+{
+  let r = null, threw = null;
+  try {
+    const a = jnApp();
+    const sl = a.PROGRAM[JN].slots, rg = (i, n) => { const x = a.effRange(sl[i], n); return x.lo + '-' + x.hi; };
+    r = { bird: rg(1, 'Bird dog'), dead: rg(5, 'Dead bug'), spanish: rg(0, 'Spanish squat (shallow)'),
+          knees: rg(5, 'Knees-bent side plank'), reverse: rg(1, 'Reverse hyper'), band: rg(2, 'Band Pallof press') };
+  } catch(e){ threw = e.message; }
+  ok('JNT-02: Bird dog and Dead bug take 6–10 through the override, and every other alternate keeps its slot range',
+     !threw && r.bird === '6-10' && r.dead === '6-10' && r.spanish === '6-10' && r.knees === '20-45'
+       && r.reverse === '8-15' && r.band === '8-12', { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    const names = a.PROGRAM[JN].slots.flatMap(s => s.examples);
+    r.unknown = names.filter(n => !a.__sandbox.equipKnown(n));
+    r.badType = names.filter(n => a.EQUIP_TYPES.indexOf(a.__sandbox.equipGuess(n)) < 0);
+    jnStart(a);
+    a.PROGRAM[JN].slots.forEach((s, i) => s.examples.forEach(n => a.__sandbox.pickEx(i, { value: n })));
+    r.asked = Array.from(a.equipAsk || []);
+    r.count = names.length;
+  } catch(e){ threw = e.message; }
+  ok('JNT-02: every Joints alternate has a known equipment type, and swapping to any of them never opens the first-time picker',
+     !threw && r.count === 22 && r.unknown.length === 0 && r.badType.length === 0 && r.asked.length === 0, { threw, r });
+}
+{
+  let r = null, threw = null;
+  try {
+    const a = jnApp();
+    r = [a.exKey('Band rotation (fast)'), a.exKey('Band external rotation')];
+  } catch(e){ threw = e.message; }
+  ok("JNT-02: 'Band rotation (fast)' and 'Band external rotation' are two exercise identities, each with its own history",
+     !threw && r && r[0] && r[1] && r[0] !== r[1], { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp(b => {
+      b.DB.sessions.push(jnSession('jh1', -6, [
+        { name: 'Step-down', sets: [{ w: '8', r: '8', skipped: false }] },
+        { name: 'Reverse hyper', sets: [{ w: '50', r: '10', skipped: false }] }]));
+      b.DB.sessions.push(jnSession('jh22', -2, [
+        { name: 'Step-down', sets: [{ w: '8', r: '9', skipped: false }] },
+        { name: '45° back extension', sets: [{ w: '0', r: '12', skipped: false }] }]));
+    });
+    const d = jnStart(a);
+    r.slot1 = d.entries[1].name;
+    a.__sandbox.pickEx(1, { value: 'Reverse hyper' });
+    const c1 = jnCard(a.viewActive(), 1);
+    r.reverse = { own: c1.includes('50×10'), other: c1.includes('BW×12') };
+    a.__sandbox.pickEx(1, { value: 'Bird dog' });
+    const c2 = jnCard(a.viewActive(), 1);
+    r.bird = { empty: c2.includes('No previous data — set your baseline.'), own: c2.includes('50×10'), other: c2.includes('BW×12') };
+  } catch(e){ threw = e.message; }
+  ok("JNT-02 own history: swapping to an alternate shows that exercise's Last time, never the slot's previous exercise",
+     !threw && r.slot1 === '45° back extension' && r.reverse.own && !r.reverse.other
+       && r.bird.empty && !r.bird.own && !r.bird.other, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    const d = jnStart(a);
+    r.names = d.entries.map(e => e.name);
+    const html = a.viewActive();
+    r.cards = a.PROGRAM[JN].slots.map((s, i) => i).filter(i => i !== 6)
+      .map(i => jnCard(html, i).includes('No previous data — set your baseline.'));
+    a.__sandbox.addOptionalSlot(6);
+    r.throwCard = jnCard(a.viewActive(), 6).includes('No previous data — set your baseline.');
+  } catch(e){ threw = e.message; }
+  ok("JNT-01 empty: with no Joints history, a new draft takes each slot's first example and every card says to set a baseline",
+     !threw && JSON.stringify(r.names) === JSON.stringify((loadApp(APP_PATH).PROGRAM[JN] || { slots: [] }).slots.map(s => s.examples[0]))
+       && r.cards.length === 6 && r.cards.every(Boolean) && r.throwCard, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    a.DB.draft = null;
+    a.__sandbox.startBackdate(JN);
+    r.backdate = a.DB.draft && a.DB.draft.entries[6] ? a.DB.draft.entries[6]._off : null;
+    r.backdateOthers = a.DB.draft ? a.DB.draft.entries.filter(e => '_off' in e).length : -1;
+  } catch(e){ threw = e.message; }
+  ok('JNT-01: a backdated Joints draft starts with the throw off',
+     !threw && r.backdate === true && r.backdateOthers === 1, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const six = ['Step-down', '45° back extension', 'Pallof press', 'Cable hip abduction', 'Cable external rotation', 'Side plank']
+      .map(name => ({ name, note: '', sets: [{ w: '0', r: '8', skipped: false }] }));
+    const a = jnApp(b => {
+      b.DB.sessions.push(jnSession('je6', -2, six));
+      b.DB.sessions.push(jnSession('je77', -1, six.concat([{ name: 'Medicine-ball rotational throw', note: '', sets: [{ w: '6', r: '4', skipped: false }] }])));
+    });
+    a.DB.draft = null;
+    a.__sandbox.editSession(a.DB.sessions.findIndex(s => s.id === 'je6'));
+    const d6 = a.DB.draft;
+    r.six = { off: d6.entries[6]._off, sets: d6.entries[6].sets.length, others: d6.entries.filter(e => '_off' in e).length };
+    a.__sandbox.addOptionalSlot(6);
+    r.added = { off: '_off' in a.DB.draft.entries[6], sets: a.DB.draft.entries[6].sets.map(s => s.w + '|' + s.r).join(',') };
+    a.DB.draft = null;
+    a.__sandbox.editSession(a.DB.sessions.findIndex(s => s.id === 'je77'));
+    r.seven = a.DB.draft.entries.filter(e => '_off' in e).length;
+    r.sevenName = a.DB.draft.entries[6].name;
+  } catch(e){ threw = e.message; }
+  ok('JNT-01: editing a six-entry Joints session brings the throw back off, Add it fills its two sets, and a seven-entry session keeps its throw on',
+     !threw && r.six.off === true && r.six.sets === 0 && r.six.others === 1
+       && r.added.off === false && r.added.sets === '|,|'
+       && r.seven === 0 && r.sevenName === 'Medicine-ball rotational throw', { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    a.go('train'); a.setSub('log');
+    const html = a.viewPicker();
+    const cardOf = name => html.split('<div class="card" style="padding:14px">')
+      .find(c => c.includes(`data-action="togglePreview" data-name="${a.esc(name)}"`)) || '';
+    const meta = c => { const m = c.match(/(\d+) exercises/); return m ? +m[1] : null; };
+    r.joints = { pill: cardOf(JN).includes('pill acc-cardio'), n: meta(cardOf(JN)) };
+    r.others = a.SPECIALIZED_OPTIONS.filter(o => o.name !== JN).map(o => meta(cardOf(o.name)));
+  } catch(e){ threw = e.message; }
+  ok("JNT-01: Train's Joints card is orchid and reads 6 exercises, and the other Specialized cards keep 5, 4, 3, 3 and 5",
+     !threw && r.joints.pill && r.joints.n === 6 && JSON.stringify(r.others) === '[5,4,3,3,5]', { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    a.go('train'); a.setSub('history');
+    a.__sandbox.toggleBackdate();
+    const st = controlsIn(a.viewHistory()).filter(c => c.data.action === 'startBackdate').map(c => c.data.name);
+    r.spec = st.filter(n => n.indexOf('SPECIALIZED — ') === 0);
+  } catch(e){ threw = e.message; }
+  ok('JNT-01: History → Add a past workout offers Joints, last among the Specialized days',
+     !threw && r.spec.length === 6 && new Set(r.spec).size === 6 && r.spec[5] === JN, { threw, r });
+}
+{
+  let r = null, threw = null;
+  try {
+    r = jnApp().PROGRAM[JN].slots.map(s => s.muscle);
+  } catch(e){ threw = e.message; }
+  ok('JNT-01 (prohibition): no Joints slot aims at the elbow, wrist or forearm',
+     !threw && r.length === 7 && !r.some(m => ['Elbow', 'Wrist', 'Forearm', 'Forearms'].includes(m)), { threw, r });
 }
 
 /* Every async block must settle before the summary prints or the process exits; asyncBlock()
