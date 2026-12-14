@@ -188,6 +188,8 @@ function loadApp(htmlPath, seed, opts){
     'rainByDate','RAIN_MARK_IN','RAIN_GLYPH','renderWeekReview',
     /* The Joints day (Phase 11.1, JNT-01). */
     'SPECIALIZED_OPTIONS','accClass','barClass',
+    /* Mobility and the bedtime stretches (Phase 11.1, JNT-06). */
+    'STRETCHES','MOBILITY','STRETCH_ITEMS',
   ];
   const api = vm.runInContext(`({
     ${names.map(n=>`${n}: (typeof ${n}!=='undefined' ? ${n} : undefined)`).join(',\n    ')},

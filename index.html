@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ZNvJ5S4e1F1ch1tCKN18VoZmdPmXyDF5Xcp1HVGZ5gw=' https://www.gstatic.com/firebasejs/10.14.1/ https://apis.google.com/js/api.js https://apis.google.com/_/scs/abc-static/; connect-src https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://api.open-meteo.com https://geocoding-api.open-meteo.com; frame-src https://ppl-tracker-a1d87.firebaseapp.com/__/auth/; img-src 'self' data:; style-src 'self' 'unsafe-inline'; manifest-src blob:; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-nwh+RkwRHLQiKMXsK9my0K0KMmvaSAwrQFVqmmJ+5BI=' https://www.gstatic.com/firebasejs/10.14.1/ https://apis.google.com/js/api.js https://apis.google.com/_/scs/abc-static/; connect-src https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://api.open-meteo.com https://geocoding-api.open-meteo.com; frame-src https://ppl-tracker-a1d87.firebaseapp.com/__/auth/; img-src 'self' data:; style-src 'self' 'unsafe-inline'; manifest-src blob:; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -393,9 +393,9 @@ const PROGRAM = {
     ex("Biceps","Peak curl",3,12,15,["Concentration curl","Preacher curl"]),
     ex("Rear delts","Rear delt",5,15,20,["Rear delt fly","Reverse pec deck","Face pull"]),
   ]},
-  /* 4-Day PPL's chosen 4th day — one of these 5, picked fresh each cycle (not fixed). Every
-     example string below already exists above for the identical movement; this is pure
-     recombination, no new exercise vocabulary. */
+  /* 4-Day PPL's chosen 4th day — one of these 6, picked fresh each cycle (not fixed). The first five
+     reuse example strings that already exist above for the identical movement. The Joints day, last,
+     brings its own exercise vocabulary. */
   "SPECIALIZED — CHEST & TRICEPS": { group:"push", slots:[
     ex("Chest","Horizontal push",3,5,8,["Barbell bench press","DB bench press","Weighted push-up"]),
     ex("Chest","Incline push",3,8,12,["Barbell incline press","DB incline press","Weighted decline push-up"]),
@@ -2093,7 +2093,7 @@ function viewPicker(){
     ).join('')}
     <p class="muted" style="font-size:12px">Tip: avoid Back the week it lands right after a Pull day — little recovery.</p>` : '';
   const nxtLabel = nxt==='SPECIALIZED' ? 'Specialized (choose your focus)' : nxt;
-  const guideDisplay = GUIDE.map((s,i)=> i===0 && is4Day ? {t:s.t, b:`<p><strong>Push / Pull / Legs</strong>, 4 days a week — 3 fixed days plus a <strong>4th specialized day</strong> you pick fresh each time (Chest & Triceps, Back, Shoulders, Biceps, or Legs) based on what's lagging. Recommended order: <strong>Push → Legs → Pull → Specialized</strong> (gives the upper body more recovery — avoid picking Back the week it lands right after Pull).</p><p>The 3 fixed days still run on a <strong>2-week cycle</strong> — week 1 uses version 1, week 2 uses version 2. The app rotates you through this automatically and suggests your next session.</p>`} : s);
+  const guideDisplay = GUIDE.map((s,i)=> i===0 && is4Day ? {t:s.t, b:`<p><strong>Push / Pull / Legs</strong>, 4 days a week — 3 fixed days plus a <strong>4th specialized day</strong> you pick fresh each time (Chest & Triceps, Back, Shoulders, Biceps, Legs, or Joints) based on what's lagging, or Joints for knee, back and shoulder resilience. Recommended order: <strong>Push → Legs → Pull → Specialized</strong> (gives the upper body more recovery — avoid picking Back the week it lands right after Pull).</p><p>The 3 fixed days still run on a <strong>2-week cycle</strong> — week 1 uses version 1, week 2 uses version 2. The app rotates you through this automatically and suggests your next session.</p>`} : s);
   return `<h1>Pick a workout</h1><p class="subtitle">Suggested next: <strong>${nxtLabel}</strong></p>
     <div style="margin-top:16px">${cards}</div>
     ${specializedSection}
@@ -3391,7 +3391,8 @@ const gsearch = q => 'https://www.google.com/search?q='+encodeURIComponent(q+' h
 const STRETCHES = {
   push:["Doorway chest stretch","Cross-body shoulder stretch","Overhead triceps stretch","Child's pose"],
   legs:["Standing quad stretch","Seated hamstring stretch","Figure-four glute stretch","Standing calf stretch","Kneeling hip flexor stretch"],
-  pull:["Lat stretch (overhead reach)","Doorway biceps stretch","Cat-cow","Cross-body shoulder stretch"]
+  pull:["Lat stretch (overhead reach)","Doorway biceps stretch","Cat-cow","Cross-body shoulder stretch"],
+  joints:["Knee-to-wall ankle stretch","Half-kneeling hip flexor stretch","Figure-four stretch","Supported deep squat hold"]
 };
 /* Anterior pelvic tilt routine — stretch tight (hip flexors / lumbar) + strengthen weak (glutes / deep core). */
 const MOBILITY = [
@@ -3404,6 +3405,12 @@ const MOBILITY = [
   {n:'Plank (pelvis tucked)', t:'3 sets, no arching', g:'activation'},
   {n:'Bird dog', t:'10 per side, neutral spine', g:'activation'},
   {n:'Posterior pelvic tilt drill', t:'10 slow reps', g:'activation'},
+  /* Bedtime stretches (Phase 11.1, the Joints day's routine). Their own group, never 'stretch': a day's
+     /4 count, the streak and every past day keep the four daily stretches as their rule. Appended last,
+     so no existing row moves (the log stores by name). */
+  {n:'Knee-to-wall ankle stretch', t:'30s per side', g:'bedtime'},
+  {n:'Figure-four stretch', t:'30s per side', g:'bedtime'},
+  {n:'Supported deep squat hold', t:'30–45s, heels down if you can', g:'bedtime'},
 ];
 const STRETCH_ITEMS = MOBILITY.filter(x=>x.g==='stretch');
 const ACTIVATION_ITEMS = MOBILITY.filter(x=>x.g==='activation');
@@ -3472,7 +3479,7 @@ function mobilityRows(){ const m=mobToday();
   </label>`;
   const section=(title,group)=>`<div class="muted" style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin:12px 0 2px">${title}</div>`
     + MOBILITY.map((x,i)=> x.g===group ? row(x,i) : '').join('');
-  return section('Stretches · daily','stretch') + section('Activation · optional, aim 3–4×/week','activation');
+  return section('Stretches · daily','stretch') + section('Stretches · bedtime, 4–5 nights a week','bedtime') + section('Activation · optional, aim 3–4×/week','activation');
 }
 function extraCard(id){
   const def=ACCESSORIES[id], e=DB.draft.extras[id]; if(!def || !e) return '';
@@ -4241,7 +4248,7 @@ function viewData(){
       <button class="${(DB.routineMode||'4day')==='3day'?'active':''}" data-action="setRoutineMode" data-mode="3day">3-Day PPL</button>
       <button class="${(DB.routineMode||'4day')==='4day'?'active':''}" data-action="setRoutineMode" data-mode="4day">4-Day PPL</button>
     </div>
-      <p class="muted" style="font-size:12px">4-Day adds a specialized 4th day each week — pick Chest & Triceps, Back, Shoulders, Biceps, or Legs fresh each time it comes up.</p>
+      <p class="muted" style="font-size:12px">4-Day adds a specialized 4th day each week — pick Chest & Triceps, Back, Shoulders, Biceps, Legs, or Joints fresh each time it comes up.</p>
     </div>
     <h2>This version</h2>
     <div class="card"><div style="font-weight:700;font-size:14px">${esc(buildLabel(BUILD))}</div>

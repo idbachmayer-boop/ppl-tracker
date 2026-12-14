@@ -12944,6 +12944,131 @@ const jnLiveAliases = a => (a.DB.exercises || []).filter(r => r && !r.deletedAt)
      !threw && r.length === 7 && !r.some(m => ['Elbow', 'Wrist', 'Forearm', 'Forearms'].includes(m)), { threw, r });
 }
 
+/* The four daily stretches, true: yesterday's day is complete under the daily rule. */
+const JN_DAILY = ['Half-kneeling hip flexor stretch', 'Knee-to-chest stretch', 'Cat-cow', "Child's pose"];
+const jnDailyDay = () => JN_DAILY.reduce((o, n) => { o[n] = true; return o; }, {});
+{
+  let r = null, threw = null;
+  try {
+    const a = jnApp();
+    const M = a.MOBILITY;
+    r = { last3: M.slice(-3), bedtime: M.filter(x => x.g === 'bedtime').length, names: M.map(x => x.n),
+          stretch: a.STRETCH_ITEMS.map(x => x.n) };
+  } catch(e){ threw = e.message; }
+  ok('JNT-06: the three bedtime stretches are the last MOBILITY rows, in their own group, and STRETCH_ITEMS is still the four daily stretches',
+     !threw && JSON.stringify(r.last3) === JSON.stringify([
+         { n: 'Knee-to-wall ankle stretch', t: '30s per side', g: 'bedtime' },
+         { n: 'Figure-four stretch', t: '30s per side', g: 'bedtime' },
+         { n: 'Supported deep squat hold', t: '30–45s, heels down if you can', g: 'bedtime' }])
+       && r.bedtime === 3 && new Set(r.names).size === r.names.length
+       && r.names.includes('Figure-four stretch') && !r.names.includes('Figure-four glute stretch')
+       && r.names.filter(n => n === 'Half-kneeling hip flexor stretch').length === 1
+       && JSON.stringify(r.stretch) === JSON.stringify(JN_DAILY),
+     { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = loadApp(APP_PATH);
+    a.DB = a.blank();
+    const html = a.__sandbox.mobilityRows();
+    const iDaily = html.indexOf('Stretches · daily'), iBed = html.indexOf('Stretches · bedtime, 4–5 nights a week'), iAct = html.indexOf('Activation · optional');
+    r.order = iDaily >= 0 && iBed > iDaily && iAct > iBed;
+    const boxes = [...html.matchAll(/<input type="checkbox" (checked)?\s*data-action="toggleMobility" data-i="(\d+)">/g)]
+      .map(m => ({ i: +m[2], checked: !!m[1] }));
+    const bedIdx = a.MOBILITY.map((x, i) => x.g === 'bedtime' ? i : -1).filter(i => i >= 0);
+    r.bed = bedIdx.map(i => boxes.filter(b => b.i === i).map(b => b.checked));
+    r.names = ['Knee-to-wall ankle stretch', 'Figure-four stretch', 'Supported deep squat hold'].map(n => html.split(`>${n}<`).length - 1);
+    r.between = bedIdx.every(i => { const at = html.indexOf(`data-i="${i}"`); return at > iBed && at < iAct; });
+  } catch(e){ threw = e.message; }
+  ok("JNT-06: Core & mobility shows 'Stretches · bedtime, 4–5 nights a week' between the daily and activation sections, every bedtime row unchecked on a blank day",
+     !threw && r.order && JSON.stringify(r.bed) === '[[false],[false],[false]]' && JSON.stringify(r.names) === '[1,1,1]' && r.between,
+     { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = loadApp(APP_PATH);
+    a.DB = a.blank();
+    a.DB.mobilityLog = { [dayOff(-1)]: jnDailyDay() };
+    r.yComplete = a.__sandbox.dayComplete(dayOff(-1));
+    r.streak0 = a.__sandbox.mobStreak();
+    a.__sandbox.toggleMobility(a.MOBILITY.findIndex(x => x.n === 'Figure-four stretch'));
+    r.logged = (a.DB.mobilityLog[today] || {})['Figure-four stretch'];
+    r.tComplete = a.__sandbox.dayComplete(today);
+    r.streak1 = a.__sandbox.mobStreak();
+    a.go('today');
+    r.card = f2AppHtml(a).includes('Stretches 0/4');
+  } catch(e){ threw = e.message; }
+  ok('JNT-06 boundary: ticking a bedtime stretch leaves the daily /4 count, the day and the streak exactly as they were',
+     !threw && r.yComplete === true && r.streak0 === 1 && r.logged === true && r.tComplete === false && r.streak1 === 1 && r.card,
+     { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = loadApp(APP_PATH);
+    a.DB = a.blank();
+    a.DB.mobilityLog = { '2026-07-07': { 'Supported deep squat hold': true }, '2026-07-06': { 'Knee-to-chest stretch': true } };
+    r.strict = a.__sandbox.dayComplete('2026-07-07');
+    r.legacy = a.__sandbox.dayComplete('2026-07-06');
+  } catch(e){ threw = e.message; }
+  ok('JNT-06 strict boundary: from 2026-07-07 a day with only a bedtime tick is not complete, and the legacy any-item rule still holds the day before',
+     !threw && r.strict === false && r.legacy === true, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp(b => { b.DB.sessions.push(jnSession('jm1', -2, [{ name: 'Pallof press', sets: [{ w: '20', r: '10', skipped: false }] }])); });
+    r.noLog = !(a.DB.mobilityLog || {})[dayOff(-2)];
+    a.__sandbox.toggleHist(a.DB.sessions.findIndex(s => s.id === 'jm1'));
+    const html = a.viewHistory();
+    r.opened = html.includes('Pallof press');
+    r.mob = html.includes('done that day') || html.includes('🧎 Mobility');
+  } catch(e){ threw = e.message; }
+  ok('JNT-06 empty: a session on a day with no mobility log adds no History mobility line',
+     !threw && r.noLog && r.opened && r.mob === false, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const m = jnMutant("g:'bedtime'", "g:'stretch'");
+    r.changed = m.changed;
+    m.a.DB = m.a.blank();
+    m.a.DB.mobilityLog = { [dayOff(-1)]: jnDailyDay() };
+    r.items = m.a.STRETCH_ITEMS.length;
+    r.complete = m.a.__sandbox.dayComplete(dayOff(-1));
+  } catch(e){ threw = e.message; }
+  ok("JNT-06 mutant: a bedtime row moved into the 'stretch' group would break yesterday's four-stretch day (the guard has teeth)",
+     !threw && r.changed === true && r.items === 5 && r.complete === false, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    r.list = a.STRETCHES.joints;
+    a.__sandbox.toggleAcc('stretch');
+    const cd = a.__sandbox.accessoryBlocks('joints', JN).cooldown;
+    r.cooldown = (r.list || []).map(n => cd.includes(`>${n}<`));
+    a.go('train'); a.setSub('log');
+    a.__sandbox.toggleGuide(0);
+    const guide = a.viewPicker();
+    r.guide = [guide.includes('Legs, or Joints) based on'), guide.includes('or Joints for knee, back and shoulder resilience')];
+    a.go('settings');
+    r.settings = f2AppHtml(a).includes('Legs, or Joints fresh each time');
+  } catch(e){ threw = e.message; }
+  ok('JNT-01 copy: the Joints cool-down lists its four stretches, and the 4-day guide and Settings name all six options',
+     !threw && JSON.stringify(r.list) === JSON.stringify(['Knee-to-wall ankle stretch', 'Half-kneeling hip flexor stretch', 'Figure-four stretch', 'Supported deep squat hold'])
+       && r.cooldown.length === 4 && r.cooldown.every(Boolean) && r.guide.every(Boolean) && r.settings,
+     { threw, r });
+}
+
 /* Every async block must settle before the summary prints or the process exits; asyncBlock()
    already turns a throw or a timeout into a FAIL, so Promise.all here never rejects. */
 Promise.all(pendingAsync).then(async () => {
