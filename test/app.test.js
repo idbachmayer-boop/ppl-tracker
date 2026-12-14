@@ -13957,6 +13957,44 @@ function jn4After(calls, seed){
      && r.x === canon({}) && r.empty === canon({}) && r.toes === canon({ knee: 2 }) && r.proto === canon({ knee: 2 })
      && JSON.stringify(r.protoOwn) === JSON.stringify(['knee']), { threw, r });
 }
+/* WR-02 (11.1-REVIEW): `change` fires as focus moves to the next box, so a render() there destroyed the
+   box Ian had just tapped and closed the phone's keyboard (measured in headless Chrome, see
+   11.1-REVIEW-FIX.md). The harness has no focus, so the check encodes the mechanism: the change wrapper
+   leaves #app as it was, writes the stored value back into its own box, and redraws only #jc-hint. */
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    jnStart(a);
+    a.go('train');
+    const doc = a.__sandbox.document, app = doc.getElementById('app');
+    r.container = jn4Card(a.viewActive()).includes('<div id="jc-hint"></div>');
+    const fire = v => fireAction(a, 'change', fakeEl({ action: 'setJointPain', area: 'knee' }, { value: v }));
+    app.innerHTML = 'UNTOUCHED';
+    doc.getElementById('jc-knee').value = '4';
+    fire('4');
+    r.app = app.innerHTML;
+    r.knee = a.DB.draft.jointCheck.knee;
+    r.hint4 = doc.getElementById('jc-hint').innerHTML;
+    doc.getElementById('jc-knee').value = '12';
+    fire('12');
+    r.box12 = doc.getElementById('jc-knee').value;
+    r.hint12 = doc.getElementById('jc-hint').innerHTML;
+    doc.getElementById('jc-knee').value = '';
+    fire('');
+    r.hintEmpty = doc.getElementById('jc-hint').innerHTML;
+    r.appAfter = app.innerHTML;
+    r.stored = canon(a.__stored().draft.jointCheck);
+    /* The full card still draws the same hint on the next render. */
+    a.DB.draft.jointCheck = { knee: 4 };
+    r.rendered = jn4Card(a.viewActive()).includes('<div id="jc-hint"><div class="coach"');
+  } catch(e){ threw = e.message; }
+  ok('JNT-04 WR-02 pain change: typing a pain value redraws only the hint (3–4, then 5 or more, then none) and the clamped value in its own box, never re-renders the Log screen, and still saves the draft',
+     !threw && r.container && r.app === 'UNTOUCHED' && r.appAfter === 'UNTOUCHED' && r.knee === 4
+     && r.hint4.includes('Pain 3–4') && r.box12 === '10' && r.hint12.includes('Pain 5 or more') && r.hintEmpty === ''
+     && r.stored === canon({}) && r.rendered, { threw, r });
+}
 {
   const r = {};
   let threw = null;

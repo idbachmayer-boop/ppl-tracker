@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-FAvcAeDbl9ufmjxMHc5hfdW14fKYezAg1QO32riEOhs=' https://www.gstatic.com/firebasejs/10.14.1/ https://apis.google.com/js/api.js https://apis.google.com/_/scs/abc-static/; connect-src https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://api.open-meteo.com https://geocoding-api.open-meteo.com; frame-src https://ppl-tracker-a1d87.firebaseapp.com/__/auth/; img-src 'self' data:; style-src 'self' 'unsafe-inline'; manifest-src blob:; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-WQ7+7p3inMK/DvIJGeiF+snvLq8gWudZMQSgatkSySY=' https://www.gstatic.com/firebasejs/10.14.1/ https://apis.google.com/js/api.js https://apis.google.com/_/scs/abc-static/; connect-src https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://api.open-meteo.com https://geocoding-api.open-meteo.com; frame-src https://ppl-tracker-a1d87.firebaseapp.com/__/auth/; img-src 'self' data:; style-src 'self' 'unsafe-inline'; manifest-src blob:; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -2531,8 +2531,10 @@ function cleanJointCheck(jc, withMorning){
   return out;
 }
 /* Typing a pain value: a whole number 0–10 (rounded half up, then clamped), or cleared when the box is
-   empty or not a number. An area outside JOINT_AREAS changes nothing. A draft edit, so saveLocal only;
-   fired on `change`, so the re-render never dismisses the keyboard mid-typing. */
+   empty or not a number. An area outside JOINT_AREAS changes nothing. A draft edit, so saveLocal only.
+   It fires on `change`, which fires as focus moves to the next box, so it never calls render(): a full
+   re-render there destroyed the box Ian had just tapped and closed the keyboard (11.1-REVIEW WR-02). It
+   writes the stored value back into its own box and redraws only the hint, as rollWeight does. */
 function setJointPain(area, v){
   const d = DB.draft;
   if(!d || JOINT_AREAS.indexOf(area) < 0) return;
@@ -2540,7 +2542,20 @@ function setJointPain(area, v){
   const t = String(v == null ? '' : v).trim(), n = t === '' ? NaN : Number(t);
   if(Number.isFinite(n)) d.jointCheck[area] = Math.min(10, Math.max(0, Math.round(n)));
   else delete d.jointCheck[area];
-  saveLocal(); render();
+  saveLocal();
+  const jc = cleanJointCheck(d.jointCheck, false);
+  const box = document.getElementById(`jc-${area}`);
+  if(box){ const shown = area in jc ? String(jc[area]) : ''; if(box.value !== shown) box.value = shown; }
+  const hint = document.getElementById('jc-hint');
+  if(hint) hint.innerHTML = jointHintHTML(jc);
+}
+/* The S6 hint (D-08), from the highest typed pain: 3–4 repeats the dose, 5 or more steps back, 0–2 says
+   nothing. Fixed strings only, so setJointPain can write it into #jc-hint without escaping. */
+function jointHintHTML(jc){
+  const top = Math.max(-1, ...JOINT_AREAS.filter(a=> a in jc).map(a=> jc[a]));
+  const hintText = top >= 5 ? 'Pain 5 or more: next Joints day, lower the load, range, step or sets for whatever hurts. Sharp or catching pain, new weakness or numbness: stop that exercise and get seen.'
+    : top >= 3 ? 'Pain 3–4: next Joints day repeats the same dose, with no ⬆ Add weight.' : '';
+  return hintText ? `<div class="coach" style="background:var(--warm-bg);border:1px solid var(--warm-bd)">${hintText}</div>` : '';
 }
 /* Fill blanks with 0: every area without a valid answer becomes 0; typed areas and bowled are left alone. */
 function fillJointZeros(){
@@ -2570,11 +2585,9 @@ function jointCheckCardHTML(){
   const jc = cleanJointCheck(d.jointCheck, false);
   const inputs = JOINT_AREAS.map(a=> `<div><label for="jc-${esc(a)}">${esc(JOINT_INPUT[a])}</label><input id="jc-${esc(a)}" type="number" inputmode="numeric" min="0" max="10" step="1" placeholder="0–10" value="${esc(a in jc ? String(jc[a]) : '')}" data-action="setJointPain" data-area="${esc(a)}"></div>`).join('');
   const seg = (v, label, on)=> `<button${on ? ' class="active"' : ''} aria-pressed="${on ? 'true' : 'false'}" data-action="setJointBowled" data-v="${esc(v)}">${label}</button>`;
-  /* The hint follows the highest typed pain (D-08): 3–4 repeats the dose, 5 or more steps back, 0–2 says nothing. */
-  const top = Math.max(-1, ...JOINT_AREAS.filter(a=> a in jc).map(a=> jc[a]));
-  const hintText = top >= 5 ? 'Pain 5 or more: next Joints day, lower the load, range, step or sets for whatever hurts. Sharp or catching pain, new weakness or numbness: stop that exercise and get seen.'
-    : top >= 3 ? 'Pain 3–4: next Joints day repeats the same dose, with no ⬆ Add weight.' : '';
-  const hint = hintText ? `<div class="coach" style="background:var(--warm-bg);border:1px solid var(--warm-bd)">${hintText}</div>` : '';
+  /* The hint sits in a container that is always drawn, empty or not, so setJointPain can redraw it in
+     place without a render (WR-02). */
+  const hint = `<div id="jc-hint">${jointHintHTML(jc)}</div>`;
   return `<div class="card">
       <div class="row">${kicker('After-session check')}<span class="muted" style="font-size:11px">optional</span></div>
       <p class="muted" style="font-size:12px;line-height:1.5;margin-top:4px">Pain right now: 0 is none, 10 is the worst.</p>
