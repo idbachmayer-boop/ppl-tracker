@@ -255,7 +255,7 @@ his joints felt, so the next session backs off instead of adding weight when som
   6. Three new stretches appear in Core & mobility, and no past day's stretch count or streak changes
      (JNT-06).
 
-**Plans:** 6/7 plans executed
+**Plans:** 7/7 plans executed
 
 Plans:
 **Wave 1**
@@ -284,7 +284,7 @@ Plans:
 
 **Wave 7** *(blocked on Wave 6 completion)*
 
-- [ ] 11.1-07-PLAN.md — Ship: pre-flight, Ian's push, live check, vault changelog, phone UAT (JNT-01..06)
+- [x] 11.1-07-PLAN.md — Ship: pre-flight, Ian's push, live check, vault changelog, phone UAT (JNT-01..06)
 
 ### Phase 12: Sleep Card and Erase
 

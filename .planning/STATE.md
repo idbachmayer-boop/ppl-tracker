@@ -4,17 +4,17 @@ milestone: v1.1
 milestone_name: Training accuracy, lawn & sleep
 current_phase: 11.1
 current_phase_name: joint-and-tendon-resilience-day
-status: executing
-stopped_at: Completed 11.1-06-PLAN.md
-last_updated: "2026-12-14T02:26:58.040Z"
+status: verifying
+stopped_at: Completed 11.1-07-PLAN.md (live as 6cba532; phone checks queued for UAT)
+last_updated: "2026-12-15T02:42:27.306Z"
 last_activity: 2026-12-13
 last_activity_desc: Phase 11.1 execution started
 progress:
   total_phases: 7
-  completed_phases: 3
+  completed_phases: 4
   total_plans: 26
-  completed_plans: 24
-  percent: 43
+  completed_plans: 25
+  percent: 57
 ---
 
 # Project State
@@ -30,10 +30,10 @@ See: .planning/PROJECT.md (updated 2026-11-11)
 
 Phase: 11.1 (joint-and-tendon-resilience-day) — EXECUTING
 Plan: 7 of 7
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-12-13 — Phase 11.1 execution started
 
-Progress: [█████████░] 92%
+Progress: [██████████] 96%
 
 ## Performance Metrics
 
@@ -123,6 +123,7 @@ Progress: [█████████░] 92%
 | Phase 11.1 P04 | 15min | 3 tasks | 2 files |
 | Phase 11.1 P05 | 10min | 2 tasks | 2 files |
 | Phase 11.1 P06 | 11min | 3 tasks | 3 files |
+| Phase 11.1 P07 | 23h (mostly checkpoint wait) | 3 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -188,6 +189,7 @@ SUMMARY files under `.planning/milestones/v1.0-phases/`.
 - [Phase ?]: 11.1-05: jointMorningSession picks the highest endedAt among yesterday's Joints sessions rather than relying on sort order
 - [Phase ?]: 11.1-05: the next-morning answer is synced data on the session row (touch() + save()); the stale-device replay uses a stale updatedAt above the action's own save stamp
 - [Phase ?]: 11.1-06: jointGate reads only the previous live, non-skipped Joints session (never the draft; viewActive skips the edited one via editRef), and one gate feeds both the banner/flags and the startWorkout prefill
+- [Phase 11.1]: 11.1-07: Phase 11.1 shipped as merge 6cba532 (PR #18); the orchestrator ran the push/PR/merge at Ian's request. Live --check OK; JNT-01..06 stay unticked until the phone checks pass (item 9 waits for a Joints day after pain >= 3 or Not yet).
 
 ### Pending Todos
 
@@ -232,8 +234,8 @@ Items acknowledged and deferred at milestone close on 2026-10-09 (`audit-open` r
 
 ## Session Continuity
 
-Last session: 2026-12-14T02:26:58.017Z
-Stopped at: Completed 11.1-06-PLAN.md
+Last session: 2026-12-15T02:42:27.281Z
+Stopped at: Completed 11.1-07-PLAN.md (live as 6cba532; phone checks queued for UAT)
 Resume file: None
 
 ## Operator Next Steps
