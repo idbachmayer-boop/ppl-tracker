@@ -25,7 +25,10 @@ when the hash is stale.
 **Sync is a union merge, never an overwrite.** On 2026-07-25 a stale device blind-wrote the cloud and
 destroyed four days of weigh-ins, unrecoverably. Every remote write is a `runTransaction` that
 re-reads and calls `mergeDB()`. Never `set()`. Never resolve a conflict by "more data wins" — edits
-legitimately remove sets.
+legitimately remove sets. A session row merges whole by `mtime`, so a field that a second writer changes
+on its own needs its own clock. The Joints next-morning answer is one: `setMorningCheck` stamps
+`jointCheck.morningAt` and never calls `touch()` on the row, and `mergeMorningAnswers()` takes the
+newest answer across every copy. A missing answer never erases one, and on a tie "Not yet" wins.
 
 **Deletes are soft.** Never splice a row out of `sessions`/`weights`/`cardio`/`ideas`/`todos`/
 `hobbyLog`/`petWeights` — the union merge would resurrect it from the cloud forever. Set `deletedAt`,
@@ -62,9 +65,11 @@ device's draft through `keepLocalDraft()` and drops a foreign one with `stripDra
 `normalize()`. Draft edits persist with `saveLocal()`. The exceptions are `pickEx`, `exPick` and
 `finishWorkout`, which still `save()` because they write synced data (a new exercise-registry row, or
 the finished session). A test fails when a new statement replaces `DB` without the helper, or when a
-new draft function calls `save()`. A draft-only field on an entry or a set starts with `_` (`_cel`, and
-since Phase 10 `_preSkip`, the snapshot an exercise skip keeps for Undo); `finishWorkout` strips every
-one, and a test fails when a finished entry or set still carries one.
+new draft function calls `save()`. A draft-only field on an entry or a set starts with `_` (`_cel`,
+since Phase 10 `_preSkip`, the snapshot an exercise skip keeps for Undo, and since Phase 11.1 `_off`,
+which keeps an optional slot such as the Joints throw off until Add it, and which `finishWorkout`
+drops with its entry when it trails); `finishWorkout` strips every one, and a test fails when a
+finished entry or set still carries one.
 
 ## Conventions
 
@@ -118,6 +123,17 @@ one, and a test fails when a finished entry or set still carries one.
 - **Theme:** "Nocturne". Colours come from the `:root` custom properties; don't hard-code hex.
 - **Schema:** bump `SCHEMA` and add an entry to `MIGRATIONS`. Migrations must be idempotent and must
   never downgrade `_schema`.
+- **Exercise kinds:** `EX_KIND` marks a step-down's `w` as centimetres and a side plank's `r` as
+  seconds, and `EX_SIDE` marks the Joints day's each-side exercises. Both apply on a Joints-day slot
+  only: `exKind(x, workout)` and `exSide(x, workout)` return `''` unless `workout` is the Joints day's,
+  and an extra (an abs accessory) passes no workout, so a "Side plank" logged there keeps its weight.
+  For a stored entry, pass `entryWorkout(s, e)`. Every reader of `w` and `r` goes
+  through `exKind()` and `fmtSetFor()`: a kinded exercise never reaches a PR, a trophy, an e1RM or the
+  plate math, and the suite names any new reader that calls `fmtSet` directly. Key a guard on
+  `exKind`, never on a blank `w`, because a slot switched to Side plank can keep a hidden weight. The
+  kind map is a literal, never an `EQUIP_TYPES` value, so Settings cannot retype it. Changing what a
+  step-down's `w` means later needs a migration that rewrites those rows: `touch()` them, persist
+  immediately, and add a stale-device replay test.
 
 ## Adding a new tracked thing
 

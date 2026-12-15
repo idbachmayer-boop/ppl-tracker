@@ -3892,6 +3892,17 @@ const DRAFT_ONLY_MUTATORS = [
   ['skipExercise',     null, () => [0],                 db => db.draft.entries[0].skipped === true && db.draft.entries[0].sets[0].skipped === true],
   ['unskipExercise',   (db, a) => { a.DB = db; a.__sandbox.skipExercise(0); },
                              () => [0],               db => db.draft.entries[0].skipped === undefined && db.draft.entries[0].sets[0].skipped === false],
+  /* Phase 11.1 (JNT-01): Add it on the Joints day's optional throw. The name is spelled out: the JNT
+     section's JN const is declared far below this table. */
+  ['addOptionalSlot',  (db, a) => { db.draft = fullDraft(a, 'SPECIALIZED — JOINTS'); db.draft.entries[6]._off = true; },
+                             () => [6],               db => !('_off' in db.draft.entries[6])],
+  /* Phase 11.1 (JNT-04): the after-session check's three draft actions on the Joints day. */
+  ['setJointPain',     (db, a) => { db.draft = fullDraft(a, 'SPECIALIZED — JOINTS'); },
+                             () => ['knee','4'],      db => !!db.draft.jointCheck && db.draft.jointCheck.knee === 4],
+  ['fillJointZeros',   (db, a) => { db.draft = fullDraft(a, 'SPECIALIZED — JOINTS'); db.draft.jointCheck = { knee:3 }; },
+                             () => [],                db => !!db.draft.jointCheck && ['knee','elbow','wrist','back'].every(k => Number.isInteger(db.draft.jointCheck[k])) && db.draft.jointCheck.knee === 3],
+  ['setJointBowled',   (db, a) => { db.draft = fullDraft(a, 'SPECIALIZED — JOINTS'); },
+                             () => ['1'],             db => !!db.draft.jointCheck && db.draft.jointCheck.bowled === true],
 ];
 {
   const a = loadApp(APP_PATH);
@@ -3919,7 +3930,7 @@ const DRAFT_ONLY_MUTATORS = [
     if(why.length) failing.push({ name, reason: why.join(', ') });
   });
   ok('DRAFT-05: every draft-only edit is stored on this device with no updatedAt bump and no push',
-     failing.length === 0 && DRAFT_ONLY_MUTATORS.length === 27, failing);
+     failing.length === 0 && DRAFT_ONLY_MUTATORS.length === 31, failing);
 
   /* Every function the script declares, whose comment-stripped source reads DB.draft and calls bare
      save() (saveLocal() does not match). A new one fails here by name. */
@@ -5362,7 +5373,17 @@ function f2Corpus(){
     [['Today: workout in progress (Resume)', a => { a.DB.draft = fullDraft(a, 'PUSH 1'); }],
      ['Today: workout day, fixed next workout', null],
      ['Today: 4-day mode, Specialized next', a => f2SeedSpecialized(a)],
-     ['Today: evening order (week card)', a => f2Evening(a)]].forEach(([label, seed]) => {
+     ['Today: evening order (week card)', a => f2Evening(a)],
+     /* 11.1-05: the S7 next-morning card, open and answered (the literal workout name: JN is
+        declared further down the file) */
+     ["Today: yesterday's Joints session, morning check open", a => {
+       a.DB.sessions.push({ id: 'jn-f2', workout: 'SPECIALIZED — JOINTS', date: dayOff(-1), endedAt: 9, extras: {},
+         entries: [{ name: 'Pallof press', sets: [{ w: '15', r: '10', skipped: false }] }] });
+       a.__sandbox.sortSessions(); }],
+     ["Today: yesterday's Joints session, morning check answered", a => {
+       a.DB.sessions.push({ id: 'jn-f2', workout: 'SPECIALIZED — JOINTS', date: dayOff(-1), endedAt: 9, extras: {},
+         jointCheck: { knee: 2, morning: false }, entries: [{ name: 'Pallof press', sets: [{ w: '15', r: '10', skipped: false }] }] });
+       a.__sandbox.sortSessions(); }]].forEach(([label, seed]) => {
       const a = loadApp(APP_PATH);
       try { a.DB = populatedDB(a); if(seed) seed(a); a.go('today'); } catch(e){ /* the checks read whatever rendered */ }
       out.push({ label, html: appHtml(a) });
@@ -5430,6 +5451,26 @@ function f2Corpus(){
       out.push({ label, html: appHtml(a) });
     });
   }
+  /* 11.1-01: the Joints day's Log screen, with the optional throw off (its quiet line and Add it) and
+     added (its full card). Built through the real startWorkout. The name is spelled out: the JNT
+     section's JN const is declared far below. 11.1-04 adds the after-session check filled in (knee 4,
+     bowled No), so the F2 escape, decode and button checks cover every S6 control. */
+  {
+    const appHtml = a => a.__sandbox.document.getElementById('app').innerHTML || '';
+    [['Train → Log: Joints draft, throw off', () => {}],
+     ['Train → Log: Joints draft, throw added', a => { a.__sandbox.addOptionalSlot(6); }],
+     ['Train → Log: Joints draft, after-session check filled', a => { a.__sandbox.setJointPain('knee', '4'); a.__sandbox.setJointBowled('0'); }]].forEach(([label, after]) => {
+      const a = loadApp(APP_PATH);
+      try {
+        a.DB = populatedDB(a); a.DB.routineMode = '4day';
+        a.__sandbox.startWorkout('SPECIALIZED — JOINTS');
+        after(a);
+        a.go('train'); a.setSub('log');
+      } catch(e){ /* the checks read whatever rendered */ }
+      out.push({ label, html: appHtml(a) });
+    });
+  }
+
   f2Corpus.cache = out;
   return out;
 }
@@ -6705,7 +6746,7 @@ function f2SeedSpecialized(a){
   ok('DELEG-02: Start and Skip on Today pass the workout name through data-name',
      !threw && r.next === 'LEGS 2' && JSON.stringify(r.fixed.st) === '["button:LEGS 2"]' && JSON.stringify(r.fixed.sk) === '["button:LEGS 2"]'
        && JSON.stringify(starts) === '[["LEGS 2"]]' && JSON.stringify(skips) === '[["LEGS 2"]]' && inProgram('LEGS 2')
-       && r.sNext === 'SPECIALIZED' && optNames.length === 5 && new Set(optNames).size === 5
+       && r.sNext === 'SPECIALIZED' && optNames.length === 6 && new Set(optNames).size === 6 && optNames.includes('SPECIALIZED — JOINTS')
        && optNames.every(n => n.indexOf('SPECIALIZED — ') === 0 && inProgram(n)) && r.opts.every(x => x.startsWith('button:'))
        && optNames.includes('SPECIALIZED — CHEST & TRICEPS')
        && JSON.stringify(sStarts) === JSON.stringify(optNames.map(n => [n])) && JSON.stringify(sSkips) === '[["SPECIALIZED"]]',
@@ -7250,7 +7291,7 @@ function f2Log(seed){
        && [r.st, r.sk, r.sst, r.ssk].every(l => (l || []).length && l.every(x => x.startsWith('button:')))
        && JSON.stringify(starts) === JSON.stringify(FIXED.map(n => [n])) && JSON.stringify(skips) === JSON.stringify(FIXED.map(n => [n]))
        && starts[0][0] === 'PUSH 1' && skips[0][0] === 'PUSH 1'
-       && sNames.length === 5 && new Set(sNames).size === 5 && sNames.every(n => r.PROGRAM.includes(n))
+       && sNames.length === 6 && new Set(sNames).size === 6 && sNames.includes('SPECIALIZED — JOINTS') && sNames.every(n => r.PROGRAM.includes(n))
        && sNames.includes('SPECIALIZED — CHEST & TRICEPS')
        && JSON.stringify(sStarts) === JSON.stringify(sNames.map(n => [n]))
        && names(r.ssk).every(n => n === 'SPECIALIZED') && JSON.stringify(sSkips) === JSON.stringify(names(r.ssk).map(n => [n])),
@@ -12604,6 +12645,2568 @@ function lwFlagReads(a){
   ok('registry: never mutated by boot, merge or render (REG-01)', diffNames.length === 0, diffNames);
 }
 
+console.log('\n── JNT: joint and tendon resilience day (JNT-01..06) ──');
+/* Phase 11.1. Every Joints draft here is built through the app's own startWorkout (draftFor gives one
+   blank set per slot and never sets `_off`). Cards are found by their pickEx data-i, never by position:
+   the optional throw draws first. populatedDB never gains a Joints session; each check seeds its own. */
+const JN = 'SPECIALIZED — JOINTS';
+function jnCard(html, i){
+  return String(html || '').split('<div class="ex-card">').find(c => c.includes(`data-action="pickEx" data-i="${i}"`)) || '';
+}
+function jnQuiet(html){
+  return String(html || '').split('<div class="ex-card">').find(c => c.includes('data-action="addOptionalSlot"')) || '';
+}
+function jnApp(seed){
+  const a = loadApp(APP_PATH);
+  a.DB = populatedDB(a);
+  a.DB.routineMode = '4day';
+  if(seed) seed(a);
+  return a;
+}
+function jnStart(a){
+  a.DB.draft = null;
+  a.__sandbox.startWorkout(JN);
+  return a.DB.draft;
+}
+/* One app instance whose inline script has its first `find` replaced by `replace`. `changed` says the
+   text was there to replace, so a renamed substring fails the check instead of passing it. */
+function jnMutant(find, replace){
+  let changed = false;
+  const a = loadApp(APP_PATH, null, { transform: code => {
+    const i = code.indexOf(find);
+    if(i < 0) return code;
+    changed = true;
+    return code.slice(0, i) + replace + code.slice(i + find.length);
+  } });
+  return { a, changed };
+}
+/* A finished Joints session as a stored row: an id, a dayOff date, an endedAt and empty extras. */
+function jnSession(id, n, entries){
+  return { id, workout: JN, date: dayOff(n), endedAt: 100 + id.length, extras: {}, entries };
+}
+const jnLiveAliases = a => (a.DB.exercises || []).filter(r => r && !r.deletedAt).flatMap(r => r.aliases || []);
+
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = f2Today(f2SeedSpecialized);
+    const st = controlsIn(f2AppHtml(a)).filter(c => c.data.action === 'startWorkout');
+    r.names = st.map(c => c.data.name);
+    const last = st[st.length - 1];
+    if(last) fireAction(a, 'click', fakeEl(last.data));
+    const d = a.DB.draft;
+    r.workout = d && d.workout;
+    r.entries = d ? d.entries.length : 0;
+    r.offAt = d ? d.entries.map((e, i) => e._off === true ? i : -1).filter(i => i >= 0) : [];
+    const html = a.viewActive();
+    const adds = controlsIn(html).filter(c => c.data.action === 'addOptionalSlot');
+    r.adds = adds.map(c => c.data.i);
+    r.quietFirst = html.indexOf('data-action="addOptionalSlot"') >= 0 && html.indexOf('data-action="addOptionalSlot"') < html.indexOf('data-action="pickEx"');
+    const q = jnQuiet(html);
+    r.quiet = q.includes('Medicine-ball throw') && q.includes('off by default');
+    d.entries[2].sets[0].r = '10';
+    a.__sandbox.finishWorkout();
+    const idx = a.DB.sessions.findIndex(s => s && s.workout === JN && !s.deletedAt);
+    const s = a.DB.sessions[idx];
+    r.saved = s ? s.entries.length : -1;
+    r.throwSaved = s ? s.entries.some(e => e.name === 'Medicine-ball rotational throw') : null;
+    r.offKey = s ? s.entries.some(e => '_off' in e) : null;
+    r.registry = jnLiveAliases(a).includes('medicine-ball rotational throw');
+    a.__sandbox.toggleHist(idx);
+    const hist = a.viewHistory();
+    r.pill = hist.includes(`<span class="pill acc-cardio">${JN}</span>`);
+    r.histThrow = hist.includes('Medicine-ball');
+  } catch(e){ threw = e.message; }
+  ok('JNT-01 tracer: Joints is the sixth option on Today, starts with the throw off, and saves a six-entry session History shows in orchid',
+     !threw && (r.names || []).length === 6 && new Set(r.names).size === 6 && r.names[5] === JN
+       && r.names.every(n => n.indexOf('SPECIALIZED — ') === 0)
+       && r.workout === JN && r.entries === 7 && JSON.stringify(r.offAt) === '[6]'
+       && JSON.stringify(r.adds) === '["6"]' && r.quietFirst && r.quiet
+       && r.saved === 6 && r.pill,
+     { threw, r });
+  ok('JNT-01: a throw left off leaves no saved entry, no _off key, no registry row and no History line',
+     !threw && r.saved === 6 && r.throwSaved === false && r.offKey === false && r.registry === false && r.histThrow === false,
+     { threw, r });
+}
+{
+  let r = null, threw = null;
+  try {
+    const a = jnApp();
+    r = { joints: [a.accClass('joints'), a.barClass('joints')],
+          others: ['push', 'legs', 'pull', 'weird'].map(g => a.accClass(g)) };
+  } catch(e){ threw = e.message; }
+  ok('JNT-01: the Joints group is orchid (acc-cardio, acc-bar-cardio) and every other group keeps its colour',
+     !threw && r && JSON.stringify(r.joints) === '["acc-cardio","acc-bar-cardio"]'
+       && JSON.stringify(r.others) === '["acc-push","acc-legs","acc-pull","acc-pull"]',
+     { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const run = pull => {
+      const a = jnApp(b => {
+        b.DB.sessions.push({ id: 'jr1', workout: pull, date: dayOff(-2), endedAt: 20, extras: {},
+          entries: [{ name: 'Barbell row', sets: [{ w: '135', r: '8', skipped: false }] }] });
+        b.DB.sessions.push(jnSession('jr2', -1, [{ name: 'Pallof press', sets: [{ w: '20', r: '10', skipped: false }] }]));
+      });
+      return a.__sandbox.nextWorkout();
+    };
+    r.after1 = run('PULL 1');
+    r.after2 = run('PULL 2');
+  } catch(e){ threw = e.message; }
+  ok('JNT-01 rotation: PUSH 2 follows a Joints day after PULL 1, and PUSH 1 one after PULL 2',
+     !threw && r.after1 === 'PUSH 2' && r.after2 === 'PUSH 1', { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    jnStart(a);
+    const html0 = a.viewActive();
+    const add = controlsIn(html0).find(c => c.data.action === 'addOptionalSlot');
+    if(add) fireAction(a, 'click', fakeEl(add.data));
+    r.off = '_off' in a.DB.draft.entries[6];
+    const html = a.viewActive();
+    r.card = jnCard(html, 6).length > 0;
+    r.adds = controlsIn(html).filter(c => c.data.action === 'addOptionalSlot').length;
+    a.DB.draft.entries[6].sets[0].r = '4';
+    a.__sandbox.finishWorkout();
+    const s = a.DB.sessions.find(x => x && x.workout === JN && !x.deletedAt);
+    r.saved = s ? s.entries.length : -1;
+    r.name6 = s && s.entries[6] ? s.entries[6].name : null;
+    r.offKey = s ? s.entries.some(e => '_off' in e) : null;
+    /* The prohibition: nothing remembers that last week's throw was on. */
+    const d2 = jnStart(a);
+    r.nextOff = d2 && d2.entries[6] ? d2.entries[6]._off : null;
+  } catch(e){ threw = e.message; }
+  ok('JNT-01 Add it: the throw becomes a full card, and finishing with a set on it stores seven entries',
+     !threw && r.off === false && r.card && r.adds === 0 && r.saved === 7 && r.name6 === 'Medicine-ball rotational throw' && r.offKey === false,
+     { threw, r });
+  ok('JNT-01 (never remembered): a new Joints draft after a seven-entry session starts with the throw off again',
+     !threw && r.nextOff === true, { threw, r });
+}
+
+{
+  let r = null, threw = null;
+  try {
+    const a = jnApp();
+    r = a.PROGRAM[JN].slots.map(s => s.examples);
+  } catch(e){ threw = e.message; }
+  const want = [
+    ['Step-down', 'Partial-range leg extension', 'Spanish squat (shallow)'],
+    ['45° back extension', 'Reverse hyper', 'Bird dog'],
+    ['Pallof press', 'Band Pallof press', 'Half-kneeling band hold'],
+    ['Cable hip abduction', 'Hip abduction machine', 'Side-lying or banded abduction'],
+    ['Cable external rotation', 'Side-lying dumbbell rotation', 'Band external rotation', 'Wall slide'],
+    ['Side plank', 'Knees-bent side plank', 'Dead bug'],
+    ['Medicine-ball rotational throw', 'Cable rotation (fast, light)', 'Band rotation (fast)'],
+  ];
+  ok('JNT-02: every Joints slot offers its spec alternates in order, primary first',
+     !threw && JSON.stringify(r) === JSON.stringify(want), { threw, r });
+}
+{
+  let r = null, threw = null;
+  try {
+    const a = jnApp();
+    const sl = a.PROGRAM[JN].slots, rg = (i, n) => { const x = a.effRange(sl[i], n); return x.lo + '-' + x.hi; };
+    r = { bird: rg(1, 'Bird dog'), dead: rg(5, 'Dead bug'), spanish: rg(0, 'Spanish squat (shallow)'),
+          knees: rg(5, 'Knees-bent side plank'), reverse: rg(1, 'Reverse hyper'), band: rg(2, 'Band Pallof press') };
+  } catch(e){ threw = e.message; }
+  ok('JNT-02: Bird dog and Dead bug take 6–10 through the override, and every other alternate keeps its slot range',
+     !threw && r.bird === '6-10' && r.dead === '6-10' && r.spanish === '6-10' && r.knees === '20-45'
+       && r.reverse === '8-15' && r.band === '8-12', { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    const names = a.PROGRAM[JN].slots.flatMap(s => s.examples);
+    r.unknown = names.filter(n => !a.__sandbox.equipKnown(n));
+    r.badType = names.filter(n => a.EQUIP_TYPES.indexOf(a.__sandbox.equipGuess(n)) < 0);
+    jnStart(a);
+    a.PROGRAM[JN].slots.forEach((s, i) => s.examples.forEach(n => a.__sandbox.pickEx(i, { value: n })));
+    r.asked = Array.from(a.equipAsk || []);
+    r.count = names.length;
+  } catch(e){ threw = e.message; }
+  ok('JNT-02: every Joints alternate has a known equipment type, and swapping to any of them never opens the first-time picker',
+     !threw && r.count === 22 && r.unknown.length === 0 && r.badType.length === 0 && r.asked.length === 0, { threw, r });
+}
+{
+  let r = null, threw = null;
+  try {
+    const a = jnApp();
+    r = [a.exKey('Band rotation (fast)'), a.exKey('Band external rotation')];
+  } catch(e){ threw = e.message; }
+  ok("JNT-02: 'Band rotation (fast)' and 'Band external rotation' are two exercise identities, each with its own history",
+     !threw && r && r[0] && r[1] && r[0] !== r[1], { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp(b => {
+      b.DB.sessions.push(jnSession('jh1', -6, [
+        { name: 'Step-down', sets: [{ w: '8', r: '8', skipped: false }] },
+        { name: 'Reverse hyper', sets: [{ w: '50', r: '10', skipped: false }] }]));
+      b.DB.sessions.push(jnSession('jh22', -2, [
+        { name: 'Step-down', sets: [{ w: '8', r: '9', skipped: false }] },
+        { name: '45° back extension', sets: [{ w: '0', r: '12', skipped: false }] }]));
+    });
+    const d = jnStart(a);
+    r.slot1 = d.entries[1].name;
+    a.__sandbox.pickEx(1, { value: 'Reverse hyper' });
+    const c1 = jnCard(a.viewActive(), 1);
+    r.reverse = { own: c1.includes('50×10'), other: c1.includes('BW×12') };
+    a.__sandbox.pickEx(1, { value: 'Bird dog' });
+    const c2 = jnCard(a.viewActive(), 1);
+    r.bird = { empty: c2.includes('No previous data — set your baseline.'), own: c2.includes('50×10'), other: c2.includes('BW×12') };
+  } catch(e){ threw = e.message; }
+  ok("JNT-02 own history: swapping to an alternate shows that exercise's Last time, never the slot's previous exercise",
+     !threw && r.slot1 === '45° back extension' && r.reverse.own && !r.reverse.other
+       && r.bird.empty && !r.bird.own && !r.bird.other, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    const d = jnStart(a);
+    r.names = d.entries.map(e => e.name);
+    const html = a.viewActive();
+    r.cards = a.PROGRAM[JN].slots.map((s, i) => i).filter(i => i !== 6)
+      .map(i => jnCard(html, i).includes('No previous data — set your baseline.'));
+    a.__sandbox.addOptionalSlot(6);
+    r.throwCard = jnCard(a.viewActive(), 6).includes('No previous data — set your baseline.');
+  } catch(e){ threw = e.message; }
+  ok("JNT-01 empty: with no Joints history, a new draft takes each slot's first example and every card says to set a baseline",
+     !threw && JSON.stringify(r.names) === JSON.stringify((loadApp(APP_PATH).PROGRAM[JN] || { slots: [] }).slots.map(s => s.examples[0]))
+       && r.cards.length === 6 && r.cards.every(Boolean) && r.throwCard, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    a.DB.draft = null;
+    a.__sandbox.startBackdate(JN);
+    r.backdate = a.DB.draft && a.DB.draft.entries[6] ? a.DB.draft.entries[6]._off : null;
+    r.backdateOthers = a.DB.draft ? a.DB.draft.entries.filter(e => '_off' in e).length : -1;
+  } catch(e){ threw = e.message; }
+  ok('JNT-01: a backdated Joints draft starts with the throw off',
+     !threw && r.backdate === true && r.backdateOthers === 1, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const six = ['Step-down', '45° back extension', 'Pallof press', 'Cable hip abduction', 'Cable external rotation', 'Side plank']
+      .map(name => ({ name, note: '', sets: [{ w: '0', r: '8', skipped: false }] }));
+    const a = jnApp(b => {
+      b.DB.sessions.push(jnSession('je6', -2, six));
+      b.DB.sessions.push(jnSession('je77', -1, six.concat([{ name: 'Medicine-ball rotational throw', note: '', sets: [{ w: '6', r: '4', skipped: false }] }])));
+    });
+    a.DB.draft = null;
+    a.__sandbox.editSession(a.DB.sessions.findIndex(s => s.id === 'je6'));
+    const d6 = a.DB.draft;
+    r.six = { off: d6.entries[6]._off, sets: d6.entries[6].sets.length, others: d6.entries.filter(e => '_off' in e).length };
+    a.__sandbox.addOptionalSlot(6);
+    r.added = { off: '_off' in a.DB.draft.entries[6], sets: a.DB.draft.entries[6].sets.map(s => s.w + '|' + s.r).join(',') };
+    a.DB.draft = null;
+    a.__sandbox.editSession(a.DB.sessions.findIndex(s => s.id === 'je77'));
+    r.seven = a.DB.draft.entries.filter(e => '_off' in e).length;
+    r.sevenName = a.DB.draft.entries[6].name;
+  } catch(e){ threw = e.message; }
+  ok('JNT-01: editing a six-entry Joints session brings the throw back off, Add it fills its two sets, and a seven-entry session keeps its throw on',
+     !threw && r.six.off === true && r.six.sets === 0 && r.six.others === 1
+       && r.added.off === false && r.added.sets === '|,|'
+       && r.seven === 0 && r.sevenName === 'Medicine-ball rotational throw', { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    a.go('train'); a.setSub('log');
+    const html = a.viewPicker();
+    const cardOf = name => html.split('<div class="card" style="padding:14px">')
+      .find(c => c.includes(`data-action="togglePreview" data-name="${a.esc(name)}"`)) || '';
+    const meta = c => { const m = c.match(/(\d+) exercises/); return m ? +m[1] : null; };
+    r.joints = { pill: cardOf(JN).includes('pill acc-cardio'), n: meta(cardOf(JN)) };
+    r.others = a.SPECIALIZED_OPTIONS.filter(o => o.name !== JN).map(o => meta(cardOf(o.name)));
+  } catch(e){ threw = e.message; }
+  ok("JNT-01: Train's Joints card is orchid and reads 6 exercises, and the other Specialized cards keep 5, 4, 3, 3 and 5",
+     !threw && r.joints.pill && r.joints.n === 6 && JSON.stringify(r.others) === '[5,4,3,3,5]', { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    a.go('train'); a.setSub('history');
+    a.__sandbox.toggleBackdate();
+    const st = controlsIn(a.viewHistory()).filter(c => c.data.action === 'startBackdate').map(c => c.data.name);
+    r.spec = st.filter(n => n.indexOf('SPECIALIZED — ') === 0);
+  } catch(e){ threw = e.message; }
+  ok('JNT-01: History → Add a past workout offers Joints, last among the Specialized days',
+     !threw && r.spec.length === 6 && new Set(r.spec).size === 6 && r.spec[5] === JN, { threw, r });
+}
+{
+  let r = null, threw = null;
+  try {
+    r = jnApp().PROGRAM[JN].slots.map(s => s.muscle);
+  } catch(e){ threw = e.message; }
+  ok('JNT-01 (prohibition): no Joints slot aims at the elbow, wrist or forearm',
+     !threw && r.length === 7 && !r.some(m => ['Elbow', 'Wrist', 'Forearm', 'Forearms'].includes(m)), { threw, r });
+}
+
+/* The four daily stretches, true: yesterday's day is complete under the daily rule. */
+const JN_DAILY = ['Half-kneeling hip flexor stretch', 'Knee-to-chest stretch', 'Cat-cow', "Child's pose"];
+const jnDailyDay = () => JN_DAILY.reduce((o, n) => { o[n] = true; return o; }, {});
+{
+  let r = null, threw = null;
+  try {
+    const a = jnApp();
+    const M = a.MOBILITY;
+    r = { last3: M.slice(-3), bedtime: M.filter(x => x.g === 'bedtime').length, names: M.map(x => x.n),
+          stretch: a.STRETCH_ITEMS.map(x => x.n) };
+  } catch(e){ threw = e.message; }
+  ok('JNT-06: the three bedtime stretches are the last MOBILITY rows, in their own group, and STRETCH_ITEMS is still the four daily stretches',
+     !threw && JSON.stringify(r.last3) === JSON.stringify([
+         { n: 'Knee-to-wall ankle stretch', t: '30s per side', g: 'bedtime' },
+         { n: 'Figure-four stretch', t: '30s per side', g: 'bedtime' },
+         { n: 'Supported deep squat hold', t: '30–45s, heels down if you can', g: 'bedtime' }])
+       && r.bedtime === 3 && new Set(r.names).size === r.names.length
+       && r.names.includes('Figure-four stretch') && !r.names.includes('Figure-four glute stretch')
+       && r.names.filter(n => n === 'Half-kneeling hip flexor stretch').length === 1
+       && JSON.stringify(r.stretch) === JSON.stringify(JN_DAILY),
+     { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = loadApp(APP_PATH);
+    a.DB = a.blank();
+    const html = a.__sandbox.mobilityRows();
+    const iDaily = html.indexOf('Stretches · daily'), iBed = html.indexOf('Stretches · bedtime, 4–5 nights a week'), iAct = html.indexOf('Activation · optional');
+    r.order = iDaily >= 0 && iBed > iDaily && iAct > iBed;
+    const boxes = [...html.matchAll(/<input type="checkbox" (checked)?\s*data-action="toggleMobility" data-i="(\d+)">/g)]
+      .map(m => ({ i: +m[2], checked: !!m[1] }));
+    const bedIdx = a.MOBILITY.map((x, i) => x.g === 'bedtime' ? i : -1).filter(i => i >= 0);
+    r.bed = bedIdx.map(i => boxes.filter(b => b.i === i).map(b => b.checked));
+    r.names = ['Knee-to-wall ankle stretch', 'Figure-four stretch', 'Supported deep squat hold'].map(n => html.split(`>${n}<`).length - 1);
+    r.between = bedIdx.every(i => { const at = html.indexOf(`data-i="${i}"`); return at > iBed && at < iAct; });
+  } catch(e){ threw = e.message; }
+  ok("JNT-06: Core & mobility shows 'Stretches · bedtime, 4–5 nights a week' between the daily and activation sections, every bedtime row unchecked on a blank day",
+     !threw && r.order && JSON.stringify(r.bed) === '[[false],[false],[false]]' && JSON.stringify(r.names) === '[1,1,1]' && r.between,
+     { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = loadApp(APP_PATH);
+    a.DB = a.blank();
+    a.DB.mobilityLog = { [dayOff(-1)]: jnDailyDay() };
+    r.yComplete = a.__sandbox.dayComplete(dayOff(-1));
+    r.streak0 = a.__sandbox.mobStreak();
+    a.__sandbox.toggleMobility(a.MOBILITY.findIndex(x => x.n === 'Figure-four stretch'));
+    r.logged = (a.DB.mobilityLog[today] || {})['Figure-four stretch'];
+    r.tComplete = a.__sandbox.dayComplete(today);
+    r.streak1 = a.__sandbox.mobStreak();
+    a.go('today');
+    r.card = f2AppHtml(a).includes('Stretches 0/4');
+  } catch(e){ threw = e.message; }
+  ok('JNT-06 boundary: ticking a bedtime stretch leaves the daily /4 count, the day and the streak exactly as they were',
+     !threw && r.yComplete === true && r.streak0 === 1 && r.logged === true && r.tComplete === false && r.streak1 === 1 && r.card,
+     { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = loadApp(APP_PATH);
+    a.DB = a.blank();
+    a.DB.mobilityLog = { '2026-07-07': { 'Supported deep squat hold': true }, '2026-07-06': { 'Knee-to-chest stretch': true } };
+    r.strict = a.__sandbox.dayComplete('2026-07-07');
+    r.legacy = a.__sandbox.dayComplete('2026-07-06');
+  } catch(e){ threw = e.message; }
+  ok('JNT-06 strict boundary: from 2026-07-07 a day with only a bedtime tick is not complete, and the legacy any-item rule still holds the day before',
+     !threw && r.strict === false && r.legacy === true, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp(b => { b.DB.sessions.push(jnSession('jm1', -2, [{ name: 'Pallof press', sets: [{ w: '20', r: '10', skipped: false }] }])); });
+    r.noLog = !(a.DB.mobilityLog || {})[dayOff(-2)];
+    a.__sandbox.toggleHist(a.DB.sessions.findIndex(s => s.id === 'jm1'));
+    const html = a.viewHistory();
+    r.opened = html.includes('Pallof press');
+    r.mob = html.includes('done that day') || html.includes('🧎 Mobility');
+  } catch(e){ threw = e.message; }
+  ok('JNT-06 empty: a session on a day with no mobility log adds no History mobility line',
+     !threw && r.noLog && r.opened && r.mob === false, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const m = jnMutant("g:'bedtime'", "g:'stretch'");
+    r.changed = m.changed;
+    m.a.DB = m.a.blank();
+    m.a.DB.mobilityLog = { [dayOff(-1)]: jnDailyDay() };
+    r.items = m.a.STRETCH_ITEMS.length;
+    r.complete = m.a.__sandbox.dayComplete(dayOff(-1));
+  } catch(e){ threw = e.message; }
+  ok("JNT-06 mutant: a bedtime row moved into the 'stretch' group would break yesterday's four-stretch day (the guard has teeth)",
+     !threw && r.changed === true && r.items === 5 && r.complete === false, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    r.list = a.STRETCHES.joints;
+    a.__sandbox.toggleAcc('stretch');
+    const cd = a.__sandbox.accessoryBlocks('joints', JN).cooldown;
+    r.cooldown = (r.list || []).map(n => cd.includes(`>${n}<`));
+    a.go('train'); a.setSub('log');
+    a.__sandbox.toggleGuide(0);
+    const guide = a.viewPicker();
+    r.guide = [guide.includes('Legs, or Joints) based on'), guide.includes('or Joints for knee, back and shoulder resilience')];
+    a.go('settings');
+    r.settings = f2AppHtml(a).includes('Legs, or Joints fresh each time');
+  } catch(e){ threw = e.message; }
+  ok('JNT-01 copy: the Joints cool-down lists its four stretches, and the 4-day guide and Settings name all six options',
+     !threw && JSON.stringify(r.list) === JSON.stringify(['Knee-to-wall ankle stretch', 'Half-kneeling hip flexor stretch', 'Figure-four stretch', 'Supported deep squat hold'])
+       && r.cooldown.length === 4 && r.cooldown.every(Boolean) && r.guide.every(Boolean) && r.settings,
+     { threw, r });
+}
+
+/* ── JNT-03: the Log card speaks cm, seconds and "each side" (Phase 11.1, plan 02) ──
+   exKind, exSide, sideLabel and fmtSetFor are function declarations, reached through __sandbox with a
+   typeof guard, so a missing one fails by name instead of crashing the run. History is seeded as a
+   plain stored session with the exercise at its Joints slot index; the slots before it carry their
+   first example with no sets, which no reader counts as history. */
+const jnFn = (a, n) => (a && a.__sandbox && typeof a.__sandbox[n] === 'function') ? a.__sandbox[n] : null;
+function jnHist(a, id, n, slot, name, pairs){
+  const slots = a.PROGRAM[JN].slots;
+  const entries = slots.slice(0, slot).map(s => ({ name: s.examples[0], sets: [] }));
+  entries.push({ name, sets: pairs.map(p => ({ w: String(p[0]), r: String(p[1]), skipped: false })) });
+  a.DB.sessions.push(jnSession(id, n, entries));
+}
+function jnSpan(c, open){
+  const at = String(c || '').indexOf(open);
+  return at < 0 ? null : c.slice(at + open.length, c.indexOf('</span>', at));
+}
+const jnFlag = c => jnSpan(c, '<span class="flag">');
+const jnBadge = c => jnSpan(c, '<span class="range-badge">');
+const jnHeads = c => String(c || '').split('<span class="colhead">').slice(1).map(x => x.slice(0, x.indexOf('</span>')));
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp(b => jnHist(b, 'jt1', -3, 0, 'Step-down', [[8, 10], [8, 10]]));
+    const d = jnStart(a);
+    r.prefill = d.entries[0].sets.map(x => x.w);
+    const c = jnCard(a.viewActive(), 0);
+    r.missing = ['Knee · Step-down · each leg', '6–10 reps each leg', '3 s down', 'Step cm', 'Reps/leg',
+                 'placeholder="cm"', 'step height · cm', '8 cm×10', '⬆ Higher step'].filter(t => !c.includes(t));
+    r.ramp = c.includes('Warm-up ramp');
+    r.flag = jnFlag(c);
+    fireAction(a, 'input', fakeEl({ action: 'setWeight', i: '0', k: '0' }, { value: '10' }));
+    r.tag = a.__sandbox.document.getElementById('equip-tag-0').textContent;
+    r.w = d.entries[0].sets[0].w;
+  } catch(e){ threw = e.message; }
+  ok('JNT-03 tracer: a step-down reads cm on its card, keeps its last height, and flags ⬆ Higher step with no lb and no warm-up ramp',
+     !threw && JSON.stringify(r.prefill) === '["8","8"]' && r.missing.length === 0 && r.ramp === false
+       && r.flag === '⬆ Higher step', { threw, r });
+  ok("JNT-03 tracer (live tag): typing a height keeps the equipment line at 'step height · cm'",
+     !threw && r.w === '10' && r.tag === 'step height · cm', { threw, r });
+}
+{
+  let c = '', threw = null;
+  try {
+    const a = jnApp(b => jnHist(b, 'jt2', -3, 0, 'Step-down', [[8, 10], [8, 9]]));
+    jnStart(a);
+    c = jnCard(a.viewActive(), 0);
+  } catch(e){ threw = e.message; }
+  ok('JNT-03 boundary: a step-down with one set at 9 of 10 has no flag',
+     !threw && c.includes('8 cm×10') && c.includes('8 cm×9') && !c.includes('class="flag"'), { threw, flag: jnFlag(c) });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    const k0 = jnFn(a, 'exKind'), k = k0 && (x => k0(x, JN));
+    r.plain = k ? [k('Step-down'), k('  step-DOWN ')] : null;
+    /* WR-01: off a Joints-day slot there is no kind, whatever the name says. */
+    r.offDay = k0 ? [k0('Step-down'), k0('Side plank', 'PUSH 1'), k0('Side plank', ''), k0('Side plank', 'constructor'), k0('Side plank', null)] : null;
+    a.DB.exercises = [{ id: 'step-down', name: 'Box step-down', aliases: ['step-down', 'box step-down'], equip: 'bodyweight', equipAt: 0 }];
+    r.renamed = k ? k({ name: 'Box step-down', exId: 'step-down' }) : null;
+    r.none = k ? [k('Back squat'), k(null), k(42), k('constructor'), k({ name: '__proto__' })] : null;
+  } catch(e){ threw = e.message; }
+  ok('JNT-03 identity: on a Joints-day slot exKind reads cm through any spelling, a renamed registry row and its aliases, nothing for other or hostile input, and nothing at all off the Joints day (WR-01)',
+     !threw && JSON.stringify(r.plain) === '["cm","cm"]' && r.renamed === 'cm'
+       && JSON.stringify(r.none) === '["","","","",""]' && JSON.stringify(r.offDay) === '["","","","",""]', { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    const f0 = jnFn(a, 'fmtSetFor'), f = f0 && ((x, w, rr) => f0(x, w, rr, JN));
+    r.cm = f ? [f('Step-down', '8', '10'), f('Step-down', '7.5', '10'), f('Step-down', '', '10')] : null;
+    r.loaded = f ? f('Back squat', '135', '5') : null;
+    r.plain = a.__sandbox.fmtSet('135', '5');
+    a.DB.unit = 'kg';
+    r.kg = f ? f('Step-down', '8', '10') : null;
+  } catch(e){ threw = e.message; }
+  ok('JNT-03 precision and empty: a height shows exactly as typed in cm in either unit, a blank height shows reps only, and a loaded set formats as before',
+     !threw && JSON.stringify(r.cm) === '["8 cm×10","7.5 cm×10","10"]' && r.kg === '8 cm×10'
+       && r.loaded === r.plain && r.plain === '135×5', { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    const names = new Set(a.PROGRAM[JN].slots.flatMap(s => s.examples).map(a.normEx));
+    r.kind = a.EX_KIND ? Object.keys(a.EX_KIND).filter(k => !names.has(k)) : null;
+    r.side = a.EX_SIDE ? Object.keys(a.EX_SIDE).filter(k => !names.has(k)) : null;
+    r.sizes = [a.EX_KIND && Object.keys(a.EX_KIND).length, a.EX_SIDE && Object.keys(a.EX_SIDE).length];
+  } catch(e){ threw = e.message; }
+  ok('JNT-03 maps: every EX_KIND and EX_SIDE key is the normalised name of a Joints example (no typo key)',
+     !threw && Array.isArray(r.kind) && r.kind.length === 0 && Array.isArray(r.side) && r.side.length === 0
+       && r.sizes[0] === 3 && r.sizes[1] === 16, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    a.DB.draft = null;
+    a.__sandbox.startWorkout('PUSH 1');
+    const c = jnCard(a.viewActive(), 0);
+    r.heads = jnHeads(c);
+    r.badge = jnBadge(c);
+    r.ramp = c.includes('Warm-up ramp');
+    r.placeholder = c.includes('placeholder="0=BW"');
+  } catch(e){ threw = e.message; }
+  ok('JNT-03 no regression: a PUSH 1 card keeps Weight and Reps, a plain reps badge and the warm-up ramp',
+     !threw && JSON.stringify(r.heads) === '["Weight","Reps"]' && typeof r.badge === 'string'
+       && / reps$/.test(r.badge) && !r.badge.includes('each') && r.ramp && r.placeholder, { threw, r });
+}
+const JN_SEC_COLS = 'grid-template-columns:20px 1fr 16px 24px 24px';
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    const d = jnStart(a);
+    const c = jnCard(a.viewActive(), 5);
+    r.name = d.entries[5].name;
+    r.missing = ['Trunk · Side plank · each side', '20–45 sec each side', 'knees bent if needed', 'Sec/side',
+                 'timed hold · seconds', 'No previous data — set your baseline.'].filter(t => !c.includes(t));
+    r.cols = c.split(JN_SEC_COLS).length - 1;
+    r.weightInputs = c.split('data-action="setWeight"').length - 1;
+    r.heads = jnHeads(c);
+    r.w = d.entries[5].sets.map(x => x.w);
+  } catch(e){ threw = e.message; }
+  ok('JNT-03 seconds: a side plank card has no weight column, one Sec/side head, a sec each-side badge and the timed-hold line',
+     !threw && r.name === 'Side plank' && r.missing.length === 0 && r.cols >= 3 && r.weightInputs === 0
+       && JSON.stringify(r.heads) === '["Sec/side"]' && JSON.stringify(r.w) === '["",""]', { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const top = jnApp(b => jnHist(b, 'js1', -3, 5, 'Side plank', [['', 45], ['', 45]]));
+    jnStart(top);
+    const c1 = jnCard(top.viewActive(), 5);
+    r.top = { last: c1.includes('<strong>45 s,  45 s</strong>'), flag: jnFlag(c1) };
+    const under = jnApp(b => jnHist(b, 'js2', -3, 5, 'Side plank', [['', 45], ['', 44]]));
+    jnStart(under);
+    const c2 = jnCard(under.viewActive(), 5);
+    r.under = { last: c2.includes('<strong>45 s,  44 s</strong>'), flag: c2.includes('class="flag"') };
+  } catch(e){ threw = e.message; }
+  ok('JNT-03 seconds boundary: 45 s on both sets flags ⬆ Harder variation, and 45 s plus 44 s has no flag',
+     !threw && r.top.last && r.top.flag === '⬆ Harder variation' && r.under.last && r.under.flag === false, { threw, r });
+}
+{
+  let c = '', threw = null;
+  try {
+    const a = jnApp();
+    jnStart(a);
+    c = jnCard(a.viewActive(), 2);
+  } catch(e){ threw = e.message; }
+  ok('JNT-03 per side: the Pallof press reads each side in its meta, badge and reps head, and keeps the weight column',
+     !threw && c.includes('Trunk · Anti-rotation · each side') && jnBadge(c) === '8–12 reps each side'
+       && JSON.stringify(jnHeads(c)) === '["Weight","Reps/side"]', { threw, heads: jnHeads(c), badge: jnBadge(c) });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    jnStart(a);
+    a.__sandbox.pickEx(1, { value: '45° back extension' });
+    a.__sandbox.pickEx(5, { value: 'Dead bug' });
+    a.__sandbox.pickEx(0, { value: 'Spanish squat (shallow)' });
+    const html = a.viewActive();
+    const c1 = jnCard(html, 1), c5 = jnCard(html, 5), c0 = jnCard(html, 0);
+    r.back = { badge: jnBadge(c1), heads: jnHeads(c1) };
+    r.dead = { badge: jnBadge(c5), heads: jnHeads(c5), weight: c5.includes('data-action="setWeight"'), tag: c5.includes('timed hold') };
+    r.spanish = { heads: jnHeads(c0), bw: c0.includes('placeholder="0=BW"'), cm: c0.includes('placeholder="cm"'), tag: c0.includes('step height') };
+  } catch(e){ threw = e.message; }
+  ok('JNT-03 follows the exercise: a two-sided alternate reads plain reps, Dead bug on the side-plank slot reads reps each side, and Spanish squat reads Weight',
+     !threw && r.back.badge === '8–15 reps' && JSON.stringify(r.back.heads) === '["Weight","Reps"]'
+       && r.dead.badge === '6–10 reps each side' && JSON.stringify(r.dead.heads) === '["Weight","Reps/side"]' && r.dead.weight && !r.dead.tag
+       && JSON.stringify(r.spanish.heads) === '["Weight","Reps"]' && r.spanish.bw && !r.spanish.cm && !r.spanish.tag, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const bw = jnApp(b => jnHist(b, 'jf1', -3, 1, '45° back extension', [[0, 15], [0, 15]]));
+    jnStart(bw);
+    r.bw = jnFlag(jnCard(bw.viewActive(), 1));
+    const loaded = jnApp(b => jnHist(b, 'jf2', -3, 2, 'Pallof press', [[15, 12], [15, 12]]));
+    jnStart(loaded);
+    r.loaded = jnFlag(jnCard(loaded.viewActive(), 2));
+    const push = jnApp(b => {
+      const slots = b.PROGRAM['PUSH 2'].slots;
+      const entries = slots.slice(0, 5).map(s => ({ name: s.examples[0], sets: [] }));
+      entries.push({ name: 'Dips', sets: [0, 1, 2].map(() => ({ w: '0', r: '15', skipped: false })) });
+      b.DB.sessions.push({ id: 'jf3', workout: 'PUSH 2', date: dayOff(-1), endedAt: 104, extras: {}, entries });
+    });
+    push.DB.draft = null;
+    push.__sandbox.startWorkout('PUSH 2');
+    r.push = jnFlag(jnCard(push.viewActive(), 5));
+  } catch(e){ threw = e.message; }
+  ok('JNT-03 flags: a Joints bodyweight row says small plate or harder variation, a loaded one names the next weight, and PUSH 2 keeps the belt words',
+     !threw && r.bw === '⬆ Small plate or harder variation' && r.loaded === '⬆ Add weight → 17.5 lb'
+       && r.push === '⬆ Add weight (belt) or harder variation', { threw, r });
+}
+{
+  let r = null, threw = null;
+  try {
+    const a = jnApp();
+    const f = jnFn(a, 'exSide'), l = jnFn(a, 'sideLabel');
+    r = f && l ? [f({ name: 'Dead bug' }, 'PUSH 1'), f({ name: 'Dead bug' }, JN), f('Step-down', JN), f('Step-down', 'constructor'),
+                  f('Step-down', null), l('leg'), l('side'), l('x')] : null;
+  } catch(e){ threw = e.message; }
+  ok('JNT-03 scope: the side label applies on the Joints day only, so the abs Dead bug keeps plain reps',
+     !threw && JSON.stringify(r) === '["","side","leg","","","each leg","each side",""]', { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp(b => jnHist(b, 'jr1', -3, 0, 'Step-down', [[8, 10], [8, 10]]));
+    const d = jnStart(a);
+    d.entries[0].sets[0].w = '8';
+    d.entries[0].sets[0].r = '10';
+    r.title = a.setStatus(0, 0)[2];
+    a.__sandbox.toggleExCollapse(0);
+    const col = String(a.viewActive()).split('<div class="ex-card">')
+      .find(c => c.includes('data-action="toggleExCollapse" data-i="0"') && c.includes('▾ expand')) || '';
+    r.collapsed = col.includes('✓ 8 cm×10');
+    const s = a.DB.sessions.find(x => x.id === 'jr1');
+    r.exh = a.__sandbox.exhRowHTML(s, s.entries[0], { isPR: () => false });
+    r.skip = a.__sandbox.skipTailHTML({ name: 'Step-down', skipped: true, reason: '',
+      sets: [{ w: '8', r: '10', skipped: false }, { w: '', r: '', skipped: false }] }, null, JN);
+  } catch(e){ threw = e.message; }
+  ok('JNT-03 readers: the badge title, the collapsed summary, the history row and the skipped line all read 8 cm×10',
+     !threw && typeof r.title === 'string' && r.title.includes('(8 cm×10)') && r.collapsed
+       && r.exh.includes('8 cm×10, 8 cm×10') && r.skip.includes('8 cm×10 · rest skipped'), { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const stalled = jnApp(b => [-12, -9, -6, -3].forEach((n, k) => jnHist(b, 'jg' + k, n, 0, 'Step-down', [[8, 9], [8, 9]])));
+    jnStart(stalled);
+    r.stallCount = stalled.__sandbox.isStalledSlot('Step-down', JN, 0);
+    const c1 = jnCard(stalled.viewActive(), 0);
+    r.stall = c1.includes('Stalled') || c1.includes('Deload');
+    const away = jnApp(b => b.DB.sessions.push({ id: 'jg9', workout: 'PUSH 1', date: dayOff(-1), endedAt: 109, extras: {},
+      entries: [{ name: 'Step-down', sets: [{ w: '8', r: '15', skipped: false }] }] }));
+    jnStart(away);
+    const c2 = jnCard(away.viewActive(), 0);
+    /* Logged on a PUSH 1 slot, so it reads as that day logged it, a weight (WR-01). */
+    r.anywhere = c2.includes('8×15') && !c2.includes('8 cm×15');
+    r.suggest = c2.includes('suggest');
+    const bar = jnApp();
+    const id = bar.__sandbox.exEnsure('Step-down');
+    bar.exRow(id).equip = 'barbell';
+    const d = jnStart(bar);
+    d.entries[0].sets[0].w = '10';
+    r.isBar = bar.isBarbell(d.entries[0]);
+    const c3 = jnCard(bar.viewActive(), 0);
+    r.plates = c3.includes('plates-0') || c3.includes('Per side');
+  } catch(e){ threw = e.message; }
+  ok('JNT-03 guards (stall): a step-down with three flat sessions shows no Stalled hint and no Deload −10% button',
+     !threw && r.stallCount === true && r.stall === false, { threw, r });
+  ok('JNT-03 guards (suggest): a step-down last done on another day reads as that day logged it (8×15, WR-01) and, outside the range, gets no suggested lb load on the Joints card',
+     !threw && r.anywhere === true && r.suggest === false, { threw, r });
+  ok('JNT-03 guards (plates): a step-down retyped to barbell still has no plate line',
+     !threw && r.isBar === true && r.plates === false, { threw, r });
+}
+/* WR-03 (11.1-REVIEW): repeating the same dose is what the Joints day prescribes, so no station there shows
+   the stall coaching, kinded or not. A Pallof press (no kind) at 15 lb × 10, 10 four times is stalled by the
+   counter's own rule, and its card still shows no Stalled line and no Deload −10% control. The PROG-03/D-06
+   checks above keep the stall hint on the other days. */
+{
+  const r = {};
+  let threw = null;
+  try {
+    const slot = jnApp().PROGRAM[JN].slots.findIndex(s => s.examples.includes('Pallof press'));
+    r.slot = slot;
+    const a = jnApp(b => [-12, -9, -6, -3].forEach((n, k) => jnHist(b, 'jw' + k, n, slot, 'Pallof press', [[15, 10], [15, 10]])));
+    const d = jnStart(a);
+    r.name = d.entries[slot].name;
+    r.kind = a.__sandbox.exKind(d.entries[slot], JN);
+    r.stallCount = a.__sandbox.isStalledSlot('Pallof press', JN, slot);
+    const c = jnCard(a.viewActive(), slot);
+    r.card = c.length > 0;
+    r.stall = c.includes('Stalled');
+    r.deload = controlsIn(c).some(x => x.data.action === 'deloadExercise');
+  } catch(e){ threw = e.message; }
+  ok('JNT-05 WR-03 Joints stall: a Pallof press flat for four Joints days is stalled by the counter, yet its card shows no Stalled line and no Deload −10% control',
+     !threw && r.slot >= 0 && r.name === 'Pallof press' && r.kind === '' && r.stallCount === true && r.card
+     && r.stall === false && r.deload === false, { threw, r });
+}
+/* WR-04 (11.1-REVIEW): a side plank set can keep a weight the card hides (the slot was switched from a
+   weighted exercise). Last time was a 45 s hold; this time the set carries a hidden 30, heavier than the
+   25 hidden last time. The badge and the rep aim must read the seconds alone, exactly as with no weight. */
+{
+  const r = {};
+  let threw = null;
+  try {
+    const slot = jnApp().PROGRAM[JN].slots.findIndex(s => s.examples.includes('Side plank'));
+    const a = jnApp(b => jnHist(b, 'jh1', -3, slot, 'Side plank', [[25, 45]]));
+    const d = jnStart(a);
+    r.name = d.entries[slot].name;
+    const st = d.entries[slot].sets[0];
+    const at = (w, reps) => { st.w = w; st.r = reps; return [a.setStatus(slot, 0)[0], a.__sandbox.repHint(slot, 0)]; };
+    r.hidden = { under: at('30', '20'), tie: at('30', '45'), beat: at('30', '50') };
+    r.blank = { under: at('', '20'), tie: at('', '45'), beat: at('', '50') };
+    /* Guard: a step height is still compared, so a higher step with fewer reps beats last time. */
+    const b = jnApp(x => jnHist(x, 'jh2', -3, 0, 'Step-down', [[8, 10]]));
+    const db = jnStart(b);
+    db.entries[0].sets[0].w = '10'; db.entries[0].sets[0].r = '8';
+    r.higherStep = b.setStatus(0, 0)[0];
+  } catch(e){ threw = e.message; }
+  ok('JNT-03 WR-04 hidden weight: a side plank with a hidden heavier weight gets no ✓ for a 20 s hold after 45 s, = at 45 s, ✓ at 50 s, and the same rep aim as with no weight at all, while a higher step at 10 cm × 8 still beats 8 cm × 10',
+     !threw && r.name === 'Side plank' && r.hidden.under[0] !== '✓' && r.hidden.tie[0] === '=' && r.hidden.beat[0] === '✓'
+     && canon(r.hidden) === canon(r.blank) && r.higherStep === '✓', { threw, r });
+}
+{
+  let c = '', threw = null;
+  try {
+    const a = jnApp(b => jnHist(b, 'jx1', -3, 0, 'Step-down', [['<img src=x>', 10]]));
+    jnStart(a);
+    c = jnCard(a.viewActive(), 0);
+  } catch(e){ threw = e.message; }
+  ok('JNT-03 hostile: a stored height holding markup renders escaped in cm and never as a raw tag',
+     !threw && c.includes('&lt;img src=x&gt; cm×10') && !c.includes('<img'), { threw, at: c.indexOf('img') });
+}
+{
+  let callers = null, threw = null;
+  try {
+    const a = loadApp(APP_PATH);
+    callers = Object.keys(a.__sandbox).filter(k => {
+      const f = a.__sandbox[k];
+      if(typeof f !== 'function' || k === 'fmtSet' || k === 'fmtSetFor') return false;
+      return /\bfmtSet\(/.test(f2StripJs(Function.prototype.toString.call(f)));
+    }).sort();
+  } catch(e){ threw = e.message; }
+  ok('JNT-03 sweep: no function but fmtSetFor calls the plain set formatter, so a new reader that skips the kind formatter is named here',
+     !threw && JSON.stringify(callers) === '[]', { threw, callers });
+}
+/* The two guards Ian cannot see fail, each mutated in one app instance through the harness transform. */
+function jnMutApp(find, replace, seed){
+  const m = jnMutant(find, replace);
+  m.a.DB = populatedDB(m.a);
+  m.a.DB.routineMode = '4day';
+  if(seed) seed(m.a);
+  return m;
+}
+function jnRetype(a, equip){ a.exRow(a.__sandbox.exEnsure('Step-down')).equip = equip; }
+{
+  const r = {};
+  let threw = null;
+  try {
+    const seed = b => { jnHist(b, 'jm1', -3, 0, 'Step-down', [[10, 10], [10, 10]]); jnRetype(b, 'machine'); };
+    const real = jnApp(seed);
+    const d = jnStart(real);
+    r.real = { prefill: d.entries[0].sets.map(x => x.w), flag: jnFlag(jnCard(real.viewActive(), 0)) };
+    const m = jnMutApp("const noLoadKind = exKind(eq, workout) !== '';", 'const noLoadKind = false;', seed);
+    r.changed = m.changed;
+    r.mutant = jnStart(m.a).entries[0].sets.map(x => x.w);
+  } catch(e){ threw = e.message; }
+  ok('JNT-03 mutant (addWeightInfo guard): a step-down retyped to machine keeps its 10 cm height, and without the guard it jumps to 15',
+     !threw && JSON.stringify(r.real.prefill) === '["10","10"]' && r.real.flag === '⬆ Higher step'
+       && r.changed === true && JSON.stringify(r.mutant) === '["15","15"]', { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const type = a => {
+      jnStart(a);
+      fireAction(a, 'input', fakeEl({ action: 'setWeight', i: '0', k: '0' }, { value: '10' }));
+      return a.__sandbox.document.getElementById('equip-tag-0').textContent;
+    };
+    r.real = type(jnApp());
+    const m = jnMutApp("if(tagKind === 'cm')", 'if(false)');
+    r.changed = m.changed;
+    r.mutant = type(m.a);
+  } catch(e){ threw = e.message; }
+  ok("JNT-03 mutant (equipTagText kind branch): without it the first keystroke turns 'step height · cm' back into 'bodyweight'",
+     !threw && r.real === 'step height · cm' && r.changed === true && r.mutant === 'bodyweight', { threw, r });
+}
+
+/* ── JNT-03: History, PRs and the toast never read a step height as a load (Phase 11.1, plan 03) ──
+   Session A holds a step-down at 8 cm and session B one at 10 cm. The Pallof press beside them is the
+   loaded control: it must still earn its PR, so a guard that dropped every Joints row fails too. */
+function jn3Pair(a, opts){
+  const o = opts || {};
+  const set = (w, r) => ({ w: String(w), r: String(r), skipped: false });
+  const mk = (id, n, h, p, at) => {
+    const entries = [{ name: 'Step-down', sets: [set(h, 10), set(h, 10)] }, { name: '45° back extension', sets: [] }];
+    if(!o.noPallof) entries.push({ name: 'Pallof press', sets: [set(p, 10)] });
+    const s = jnSession(id, n, entries);
+    s.endedAt = at;
+    return s;
+  };
+  const A = mk('jA', -8, 8, 15, 200), B = mk('jB', -1, 10, 17.5, 300);
+  a.DB.sessions.push(A, B);
+  a.__sandbox.sortSessions();
+  return { A, B };
+}
+/* One History line: from its exercise's <strong> name to the next <strong>. */
+function jn3Line(html, name){
+  const s = String(html || ''), at = s.indexOf(`<strong>${name}</strong>`);
+  if(at < 0) return null;
+  const next = s.indexOf('<strong>', at + 8);
+  return s.slice(at, next < 0 ? s.length : next);
+}
+function jn3Open(a, s){ a.__sandbox.toggleHist(a.DB.sessions.indexOf(s)); return a.viewHistory(); }
+const JN3_PR_GUARD = "if(exKind(e, entryWorkout(s, e)) !== '') return;   // a step height or a hold time is never a load (JNT-03)";
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    const { B } = jn3Pair(a);
+    const h = jn3Open(a, B);
+    r.step = jn3Line(h, 'Step-down');
+    r.pallof = jn3Line(h, 'Pallof press');
+  } catch(e){ threw = e.message; }
+  ok("JNT-03 tracer: History reads the 10 cm step-down as '10 cm×10, 10 cm×10 · each leg' with no trophy, and the Pallof press line says each side",
+     !threw && !!r.step && r.step.includes('10 cm×10, 10 cm×10 <span class="muted">· each leg</span>') && !r.step.includes('🏆')
+       && !!r.pallof && r.pallof.includes('<span class="muted">· each side</span>'), { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    const { B } = jn3Pair(a);
+    const prs = a.exercisePRs();
+    r.step = prs.filter(p => p.id === a.exKey('Step-down')).length;
+    const pal = prs.find(p => p.id === a.exKey('Pallof press'));
+    r.pallof = pal ? pal.v : null;
+    const idx = a.prSetIndex();
+    r.isStep = idx.isPR(B, B.entries[0], 0);
+    r.isPallof = idx.isPR(B, B.entries[2], 0);
+  } catch(e){ threw = e.message; }
+  ok('JNT-03 PRs: a step-down at 10 cm after 8 cm is in neither exercisePRs nor prSetIndex, and the Pallof press beside it keeps its 17.5 PR and trophy',
+     !threw && r.step === 0 && r.pallof === 17.5 && r.isStep === false && r.isPallof === true, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    jn3Pair(a);
+    const d = jnStart(a);
+    d.entries[0].sets = [{ w: '12', r: '10', skipped: false }];
+    a.__sandbox.confettiBurst = () => {};   // the harness canvas has no 2D context, and a wrong PR would fire it
+    a.finishWorkout();
+    r.toast = a.__sandbox.document.getElementById('toast').textContent;
+    const saved = a.DB.sessions.find(s => s.workout === JN && s.id !== 'jA' && s.id !== 'jB');
+    r.saved = !!saved;
+    r.prs = saved ? (saved.prs || []) : null;
+  } catch(e){ threw = e.message; }
+  ok('JNT-03 toast: finishing a Joints workout with a 12 cm step-down, higher than every earlier step, toasts no Step-down PR and stamps none',
+     !threw && r.saved === true && typeof r.toast === 'string' && r.toast.length > 0 && !r.toast.includes('Step-down')
+       && Array.isArray(r.prs) && !r.prs.includes('Step-down'), { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = loadApp(APP_PATH);
+    a.DB = a.blank();
+    a.DB.routineMode = '4day';
+    jn3Pair(a, { noPallof: true });
+    const html = a.renderWeekReview();
+    r.joints = html.includes(JN);
+    r.pr = html.includes('🏆 PR');
+  } catch(e){ threw = e.message; }
+  ok("JNT-03 Week in Review: a Joints week whose only higher number is a step height gets no PR tag",
+     !threw && r.joints === true && r.pr === false, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    const s = jnSession('jO', -2, [{ name: 'Step-down', sets: [] }, { name: '45° back extension', sets: [] },
+      { name: 'Pallof press', deload: true, note: 'felt fine', sets: [{ w: '12', r: '10', skipped: false }] }]);
+    s.endedAt = 250;
+    a.DB.sessions.push(s);
+    a.__sandbox.sortSessions();
+    r.line = jn3Line(jn3Open(a, s), 'Pallof press');
+    r.at = ['12×10', '· each side', '(deload)', 'felt fine'].map(t => r.line ? r.line.indexOf(t) : -1);
+  } catch(e){ threw = e.message; }
+  ok('JNT-03 order: a Joints entry reads its sets, then · each side, then the deload mark, then the note',
+     !threw && r.at.every(n => n >= 0) && r.at.every((n, i) => i === 0 || n > r.at[i - 1]), { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    const s = { id: 'jP', workout: 'PUSH 1', date: dayOff(-2), endedAt: 260,
+      entries: [{ name: 'Barbell bench press', sets: [{ w: '135', r: '8', skipped: false }] }],
+      extras: { abs: { name: 'Dead bug', sets: [{ w: '0', r: '10', skipped: false }] } } };
+    a.DB.sessions.push(s);
+    a.__sandbox.sortSessions();
+    const h = jn3Open(a, s);
+    r.deadBug = h.includes('Dead bug</strong> — BW×10');
+    r.side = h.includes('each side') || h.includes('each leg');
+  } catch(e){ threw = e.message; }
+  ok("JNT-03 scope: the abs accessory 'Dead bug' on a PUSH day keeps plain reps in History, with no each-side words",
+     !threw && r.deadBug === true && r.side === false, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const real = jnApp();
+    jn3Pair(real);
+    r.once = real.__src.split(JN3_PR_GUARD).length - 1;
+    r.real = real.exercisePRs().filter(p => p.id === real.exKey('Step-down')).length;
+    const m = jnMutApp(JN3_PR_GUARD, 'if(false) return;', b => jn3Pair(b));
+    r.changed = m.changed;
+    const sd = m.a.exercisePRs().find(p => p.id === m.a.exKey('Step-down'));
+    r.mutant = sd ? sd.v : null;
+  } catch(e){ threw = e.message; }
+  ok('JNT-03 mutant (exercisePRs kind guard): without it the 10 cm step-down is listed as a 10 lb PR',
+     !threw && r.once === 1 && r.real === 0 && r.changed === true && r.mutant === 10, { threw, r });
+}
+/* WR-01 (11.1-REVIEW): the kinds belong to a Joints-day slot, never to the name. A "Side plank" logged as
+   the PUSH day's abs accessory, one set at bodyweight and one with 10 lb (12 reps each, inside the abs
+   range), reads as weight × reps in every reader: History, the history panel, Progress, the PRs and the
+   export. A Joints side plank held the same week still reads seconds, so the two contexts never bleed
+   into each other, and an extra stored on the Joints session itself (a backup can hold one) is still
+   an extra: weight × reps. */
+function wr01Seed(a){
+  const set = (w, r) => ({ w, r, skipped: false });
+  a.DB.sessions.push({ id: 'wr1-abs', workout: 'PUSH 1', date: dayOff(-3), endedAt: 101, extras: { abs: { name: 'Side plank', sets: [set('', '12'), set('10', '12')] } },
+    entries: [{ name: 'Barbell bench', sets: [set('135', '8')] }] });
+  const slots = a.PROGRAM[JN].slots, at = slots.findIndex(s => s.examples.includes('Side plank'));
+  const entries = slots.slice(0, at).map(s => ({ name: s.examples[0], sets: [] }));
+  entries.push({ name: 'Side plank', sets: [set('25', '45')] });
+  const jn = jnSession('wr1-jn', -2, entries);
+  jn.extras = { abs: { name: 'Side plank', sets: [set('15', '12')] } };
+  a.DB.sessions.push(jn);
+  a.__sandbox.sortSessions();
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp(wr01Seed);
+    const key = a.exKey('Side plank');
+    const abs = a.DB.sessions.find(s => s.id === 'wr1-abs'), jn = a.DB.sessions.find(s => s.id === 'wr1-jn');
+    const h = jn3Open(a, abs);
+    r.history = (h.match(/Side plank<\/strong> — ([^<]*)/) || [])[1];
+    const hj = jn3Open(a, jn);
+    r.historyJn = (hj.match(/<strong>Side plank<\/strong> — ([^<]*)/) || [])[1];
+    r.historyJnExtra = (hj.match(/ — Side plank<\/strong> — ([^<]*)/) || [])[1];
+    r.panel = a.__sandbox.exhRowHTML(abs, abs.extras.abs, { isPR: () => false });
+    r.panelJn = a.__sandbox.exhRowHTML(jn, jn.entries[jn.entries.length - 1], { isPR: () => false });
+    r.export = a.sessionRows(abs).filter(x => x.exercise === 'Side plank').map(x => [x.weight, x.reps]);
+    r.exportJn = a.sessionRows(jn).filter(x => x.exercise === 'Side plank').map(x => [x.weight, x.reps]);
+    r.loaded = a.__sandbox.exercisesWithData().includes(key);
+    r.series = a.__sandbox.exerciseSeries(key).map(p => p.date);
+    const pr = a.exercisePRs().find(p => p.id === key);
+    r.pr = pr ? [pr.v, pr.r] : null;
+    r.recent = a.__sandbox.exerciseHistory(key).map(x => x.setsStr);
+    r.secKeys = a.__sandbox.secondsKeys().has(key);
+  } catch(e){ threw = e.message; }
+  ok('WR-01 abs side plank: History (with the trophy on the 10 lb set), the history panel, the export, Progress and the PRs all read the abs Side plank as weight × reps (12, 10×12), an extra stored on a Joints session reads 15×12 and takes the PR, and the Joints side plank the same week still reads 45 s',
+     !threw && r.history === '12, 10×12 🏆' && r.panel.includes('12, 10×12')
+     && canon(r.export) === canon([['', '12'], ['10', '12']])
+     && r.loaded === true && canon(r.series) === canon([dayOff(-3), dayOff(-2)]) && canon(r.pr) === canon([15, '12'])
+     && canon(r.recent) === canon(['45 s', '15×12', '12, 10×12'])
+     && /^45 s/.test(String(r.historyJn)) && r.historyJnExtra === '15×12 🏆' && r.panelJn.includes('45 s')
+     && canon(r.exportJn) === canon([['', '45 s each side'], ['15', '12']])
+     && r.secKeys === true, { threw, r });
+}
+/* Progress: a Joints session with a step-down, a side plank and the loaded Pallof press. The 45 s hold
+   carries a hidden weight of 25, the one a weight typed on Dead bug leaves behind when the slot is
+   switched to Side plank: only a kind guard, never a blank-weight test, keeps it out of the e1RM list. */
+function jn3Progress(a){
+  const set = (w, r) => ({ w: String(w), r: String(r), skipped: false });
+  const s = jnSession('jS', -2, [{ name: 'Step-down', sets: [set(8, 10)] }, { name: '45° back extension', sets: [] },
+    { name: 'Pallof press', sets: [set(15, 10)] }, { name: 'Cable hip abduction', sets: [] },
+    { name: 'Cable external rotation', sets: [] }, { name: 'Side plank', sets: [set('', 30), set(25, 45)] }]);
+  s.endedAt = 270;
+  s.entries.forEach(e => { if(e.sets.length) e.exId = a.__sandbox.exEnsure(e.name); });   // finishWorkout stamps these
+  a.DB.sessions.push(s);
+  a.__sandbox.sortSessions();
+  return s;
+}
+function jn3Strength(a, name){
+  if(name) a.__sandbox.selectExercise(a.exKey(name));
+  return a.viewStrength('');
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    jn3Progress(a);
+    const k = n => a.exKey(n);
+    const load = a.exercisesWithData(), bw = a.__sandbox.bwExercisesWithData();
+    r.load = { pallof: load.includes(k('Pallof press')), step: load.includes(k('Step-down')), plank: load.includes(k('Side plank')) };
+    r.bw = { step: bw.includes(k('Step-down')), plank: bw.includes(k('Side plank')) };
+  } catch(e){ threw = e.message; }
+  ok('JNT-03 e1RM: the Pallof press is in the e1RM list, the step-down and the side plank (even with a hidden weight) are not, and both are in the reps list',
+     !threw && r.load.pallof === true && r.load.step === false && r.load.plank === false && r.bw.step === true && r.bw.plank === true,
+     { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    jn3Progress(a);
+    const h = jn3Strength(a);
+    r.step = h.includes('>Step-down (reps)</option>');
+    r.plank = h.includes('>Side plank (seconds)</option>');
+  } catch(e){ threw = e.message; }
+  ok("JNT-03 labels: Progress lists 'Step-down (reps)' and 'Side plank (seconds)'",
+     !threw && r.step === true && r.plank === true, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    jn3Progress(a);
+    const h = jn3Strength(a, 'Side plank');
+    r.missing = ['Total seconds per session', 'best seconds', '>75 s</span>', '30 s, 45 s'].filter(t => !h.includes(t));
+    r.reps = h.includes('75 reps');
+  } catch(e){ threw = e.message; }
+  ok("JNT-03 seconds view: a side plank charts 'Total seconds per session', 'best seconds', and a history row of '30 s, 45 s' totalling '75 s'",
+     !threw && r.missing.length === 0 && r.reps === false, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    jn3Progress(a);
+    const h = jn3Strength(a, 'Step-down');
+    r.missing = ['Total reps per session', '8 cm×10'].filter(t => !h.includes(t));
+    r.e1rm = h.includes('Estimated 1-rep max per exercise');
+  } catch(e){ threw = e.message; }
+  ok("JNT-03 cm view: a step-down charts 'Total reps per session' and its history row reads '8 cm×10'",
+     !threw && r.missing.length === 0 && r.e1rm === false, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp(b => jnHist(b, 'jv1', -3, 0, 'Step-down', [[8, 10], [8, 10]]));
+    a.__sandbox.togglePreview(JN);
+    const h = a.viewPicker();
+    r.missing = ['2×6–10/leg', '2×8–12/side', '2×20–45 s/side', '2×8–15</span>',
+                 'Power · Rotational throw · each side · optional, off by default', 'Last: 8 cm×10, 8 cm×10'].filter(t => !h.includes(t));
+  } catch(e){ threw = e.message; }
+  ok('JNT-03 preview: the Joints preview reads /leg, /side and s/side, marks the throw optional and each side, and shows the last step-down in cm',
+     !threw && r.missing.length === 0, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    a.__sandbox.togglePreview('PUSH 1');
+    const push = a.viewPicker();
+    r.push = ['3×5–8</span>', 'Chest · Horizontal push</div>'].filter(t => !push.includes(t));
+    a.__sandbox.togglePreview('LEGS 1');
+    const legs = a.viewPicker();
+    r.legs = legs.includes('Glutes · Lunges · each leg</div>');
+    r.side = push.includes('/side') || push.includes('each side') || legs.includes('/leg') || legs.includes('each side');
+  } catch(e){ threw = e.message; }
+  ok("JNT-03 no regression: the PUSH 1 preview still reads '3×5–8' and 'Chest · Horizontal push', and the LEGS 1 lunges row says each leg from its slot note only",
+     !threw && r.push.length === 0 && r.legs === true && r.side === false, { threw, r });
+}
+/* The export: one Joints session as a stored row. `plankW` is the side plank's stored weight, blank
+   unless a check needs the hidden weight a switched slot leaves behind. */
+function jn3Export(plankW){
+  const set = (w, r) => ({ w: String(w), r: String(r), skipped: false });
+  return jnSession('jE', -2, [{ name: 'Step-down', sets: [set(8, 10)] }, { name: '45° back extension', sets: [set(0, 12)] },
+    { name: 'Pallof press', sets: [set(15, 12)] }, { name: 'Cable hip abduction', sets: [] },
+    { name: 'Cable external rotation', sets: [] }, { name: 'Side plank', sets: [set(plankW || '', 30)] }]);
+}
+const jn3Cells = (rows, name) => rows.filter(x => x.exercise === name).map(x => [x.weight, x.reps]);
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    const rows = a.sessionRows(jn3Export());
+    r.cells = ['Step-down', 'Side plank', 'Pallof press', '45° back extension'].map(n => jn3Cells(rows, n));
+    const want = JSON.stringify(a.COLLECTIONS.sessions.columns.map(c => c.field));
+    r.keys = rows.length === 4 && rows.every(x => JSON.stringify(Object.keys(x)) === want);
+  } catch(e){ threw = e.message; }
+  ok("JNT-03 export: the step-down exports '8 cm' and '10 each leg', the side plank '30 s each side', the Pallof press '12 each side', the back extension plain '12', and every row keeps the sessions columns",
+     !threw && JSON.stringify(r.cells) === JSON.stringify([[['8 cm', '10 each leg']], [['', '30 s each side']], [['15', '12 each side']], [['0', '12']]])
+       && r.keys === true, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    r.cells = jn3Cells(a.sessionRows(jn3Export('25')), 'Side plank');
+  } catch(e){ threw = e.message; }
+  ok("JNT-03 export (hidden weight): a side plank's leftover weight from a switched slot never reaches the export",
+     !threw && JSON.stringify(r.cells) === JSON.stringify([['', '30 s each side']]), { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    /* The Pallof press picked into a PUSH slot is a main entry on another day: the day gate, not the
+       main-entry test, is what keeps its reps plain. */
+    const s = { id: 'jQ', workout: 'PUSH 1', date: dayOff(-2), endedAt: 280,
+      entries: [{ name: 'Barbell bench press', sets: [{ w: '135', r: '8', skipped: false }] },
+                { name: 'Pallof press', sets: [{ w: '15', r: '10', skipped: false }] }],
+      extras: { abs: { name: 'Dead bug', sets: [{ w: '0', r: '10', skipped: false }] } } };
+    const rows = a.sessionRows(s);
+    r.cells = jn3Cells(rows, 'Dead bug');
+    r.pallof = jn3Cells(rows, 'Pallof press');
+  } catch(e){ threw = e.message; }
+  ok("JNT-03 export scope: off the Joints day the abs 'Dead bug' and a Pallof press picked into a PUSH slot export plain reps",
+     !threw && JSON.stringify(r.cells) === JSON.stringify([['0', '10']]) && JSON.stringify(r.pallof) === JSON.stringify([['15', '10']]),
+     { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    a.DB.sessions.push(jn3Export());
+    a.__sandbox.sortSessions();
+    const md = a.buildMarkdownExport();
+    r.cm = md.includes('8 cm');
+    r.sec = md.includes('30 s each side');
+  } catch(e){ threw = e.message; }
+  ok("JNT-03 export file: the Markdown export of a Joints session says '8 cm' and '30 s each side'",
+     !threw && r.cm === true && r.sec === true, { threw, r });
+}
+
+
+/* ── JNT-04: the after-session check on the Joints day (Phase 11.1, plan 04) ──
+   Pain 0–10 for four areas and "bowled in the last 48 hours", typed on the Log screen as draft-only
+   edits, copied onto the finished session as one top-level `jointCheck`, and read back in History.
+   Every stored row here is built with jnSession; the bone emoji is built from its code point. */
+const JN4_BONE = String.fromCodePoint(0x1F9B4);
+const JN4_WARM = v => `<span style="color:var(--warm-fg);font-weight:700">${v}</span>`;
+/* The History joint-check line: from its <strong> to the next <br> or <div, whichever comes first. */
+function jn4Line(html){
+  const s = String(html || ''), at = s.indexOf(`<strong>${JN4_BONE} Joint check</strong>`);
+  if(at < 0) return null;
+  const ends = ['<br>', '<div'].map(t => s.indexOf(t, at)).filter(i => i >= 0);
+  return s.slice(at, ends.length ? Math.min(...ends) : s.length);
+}
+/* The S6 card's markup: from its kicker to the Session note card. */
+function jn4Card(html){
+  const s = String(html || ''), at = s.indexOf('After-session check'), end = s.indexOf('Session note', at);
+  return at < 0 ? '' : s.slice(at, end < 0 ? s.length : end);
+}
+/* Every S6 pain input, as { area, id, value, placeholder } read from its own tag. */
+function jn4Inputs(html){
+  return (String(html || '').match(/<input[^>]*data-action="setJointPain"[^>]*>/g) || []).map(t => {
+    const at = n => { const m = t.match(new RegExp(`\\s${n}="([^"]*)"`)); return m ? m[1] : null; };
+    return { area: at('data-area'), id: at('id'), value: at('value'), placeholder: at('placeholder') };
+  });
+}
+/* A stored Joints session with one worked Pallof press set and the given check (undefined = none). */
+function jn4Stored(a, id, jc, n){
+  const s = jnSession(id, n === undefined ? -3 : n, [{ name: 'Step-down', sets: [] }, { name: '45° back extension', sets: [] },
+    { name: 'Pallof press', sets: [{ w: '15', r: '10', skipped: false }] }]);
+  if(jc !== undefined) s.jointCheck = jc;
+  a.DB.sessions.push(s);
+  a.__sandbox.sortSessions();
+  return s;
+}
+/* Finish the open Joints draft with one Pallof press rep logged and return the saved row. */
+function jn4Finish(a){
+  a.DB.draft.entries[2].sets[0].r = '10';
+  a.__sandbox.finishWorkout();
+  return a.DB.sessions.filter(s => s && s.workout === JN && !s.deletedAt).sort((x, y) => (y.endedAt || 0) - (x.endedAt || 0))[0] || null;
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    jnStart(a);
+    const html = a.viewActive();
+    r.count = html.split('After-session check').length - 1;
+    const cool = html.indexOf('Cool-down stretches'), chk = html.indexOf('After-session check'), note = html.indexOf('Session note');
+    r.order = cool >= 0 && chk > cool && note > chk;
+    const card = jn4Card(html);
+    r.areas = controlsIn(card).filter(c => c.data.action === 'setJointPain').map(c => c.data.area);
+    r.labels = (card.match(/<label for="jc-[a-z]+">[^<]*<\/label>/g) || []).map(t => t.replace(/<[^>]*>/g, ''));
+    r.placeholders = jn4Inputs(card).map(x => x.placeholder);
+    r.ids = jn4Inputs(card).map(x => x.id);
+  } catch(e){ threw = e.message; }
+  ok("JNT-04 tracer: a Joints draft's Log screen holds one After-session check card between the cool-down and the Session note, with Knee, Elbow, Wrist and Low back inputs (0–10)",
+     !threw && r.count === 1 && r.order === true
+     && JSON.stringify(r.areas) === JSON.stringify(['knee', 'elbow', 'wrist', 'back'])
+     && JSON.stringify(r.labels) === JSON.stringify(['Knee', 'Elbow', 'Wrist', 'Low back'])
+     && JSON.stringify(r.placeholders) === JSON.stringify(['0–10', '0–10', '0–10', '0–10'])
+     && JSON.stringify(r.ids) === JSON.stringify(['jc-knee', 'jc-elbow', 'jc-wrist', 'jc-back']), { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    jnStart(a);
+    a.DB.updatedAt = 1000;
+    const spy = spyPushes(a);
+    const knee = controlsIn(a.viewActive()).find(c => c.data.action === 'setJointPain' && c.data.area === 'knee');
+    r.found = !!knee;
+    if(knee) fireAction(a, 'change', fakeEl(knee.data, { value: '4' }));
+    r.draft = a.DB.draft && a.DB.draft.jointCheck;
+    r.pushes = spy.n;
+    r.updatedAt = a.DB.updatedAt;
+    const stored = a.__stored();
+    r.stored = stored && stored.draft && stored.draft.jointCheck;
+    const s = jn4Finish(a);
+    r.saved = s && s.jointCheck;
+    const line = jn4Line(jn3Open(a, s));
+    r.line = line;
+  } catch(e){ threw = e.message; }
+  ok('JNT-04 tracer: knee 4 typed on the Log screen is a draft-only edit, lands on the saved session as jointCheck {knee:4}, and History reads it back',
+     !threw && r.found === true && canon(r.draft) === canon({ knee: 4 }) && r.pushes === 0 && r.updatedAt === 1000
+     && canon(r.stored) === canon({ knee: 4 }) && canon(r.saved) === canon({ knee: 4 })
+     && typeof r.line === 'string' && r.line.includes(`${JN4_BONE} Joint check`) && r.line.includes('knee ' + JN4_WARM(4)), { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    jnStart(a);
+    const s = jn4Finish(a);
+    r.saved = !!s;
+    r.own = s ? Object.prototype.hasOwnProperty.call(s, 'jointCheck') : null;
+    r.hist = jn3Open(a, s).includes('Joint check');
+  } catch(e){ threw = e.message; }
+  ok('JNT-04 empty: a Joints workout finished with nothing answered saves no jointCheck key and shows no Joint check line',
+     !threw && r.saved === true && r.own === false && r.hist === false, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    a.DB.draft = fullDraft(a, 'PUSH 1');
+    const push = a.viewActive();
+    r.push = push.includes('data-action="setJointPain"') || push.includes('After-session check');
+    a.DB.draft = null;
+    a.__sandbox.startBackdate(JN);
+    r.backdated = a.DB.draft && a.DB.draft.historical === true;
+    r.backdatedCard = controlsIn(a.viewActive()).filter(c => c.data.action === 'setJointPain').length;
+  } catch(e){ threw = e.message; }
+  ok('JNT-04 scope: a PUSH 1 draft shows no after-session check, and a backdated Joints draft shows its four inputs',
+     !threw && r.push === false && r.backdated === true && r.backdatedCard === 4, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    const full = jn4Stored(a, 'jL1', { knee: 4, elbow: 0, wrist: 1, back: 2, bowled: true, morning: false }, -3);
+    full.stairs = { level: '6', seconds: '300', skipped: false, reason: '' };
+    a.DB.mobilityLog = a.DB.mobilityLog || {};
+    a.DB.mobilityLog[full.date] = { __session: true };
+    const h1 = jn3Open(a, full);
+    r.full = jn4Line(h1);
+    const stair = h1.indexOf('Stair Stepper'), chk = h1.indexOf('Joint check'), mob = h1.indexOf('Mobility</strong>');
+    r.order = stair >= 0 && chk > stair && mob > chk;
+    const morn = jn4Stored(a, 'jL2', { knee: 1, morning: true }, -5);
+    a.__sandbox.toggleHist(-1);
+    r.morn = jn4Line(jn3Open(a, morn));
+    const bowledNo = jn4Stored(a, 'jL3', { bowled: false }, -7);
+    a.__sandbox.toggleHist(-1);
+    r.bowledNo = jn3Open(a, bowledNo).includes('Joint check');
+  } catch(e){ threw = e.message; }
+  const want = `<strong>${JN4_BONE} Joint check</strong> — knee ${JN4_WARM(4)} · elbow 0 · wrist 1 · low back 2 · bowled in the last 48 h · next morning: ${JN4_WARM('not back to normal')}`;
+  ok("JNT-04 line: History's Joint check line sits between the Stair Stepper and Mobility lines, bolds 3 or more and 'not back to normal', and a lone bowled 'No' draws no line",
+     !threw && r.full === want && r.order === true
+     && r.morn === `<strong>${JN4_BONE} Joint check</strong> — knee 1 · next morning: back to normal` && r.bowledNo === false, { threw, r, want });
+}
+
+/* The S6 card's draft actions, called directly on a fresh Joints draft. `jc` is the draft's check after
+   the calls; `stored` is the stored draft's copy (a draft action saves locally every time). */
+function jn4After(calls, seed){
+  const a = jnApp();
+  jnStart(a);
+  if(seed) a.DB.draft.jointCheck = JSON.parse(JSON.stringify(seed));
+  a.__sandbox.saveLocal();
+  calls.forEach(([fn, ...args]) => a.__sandbox[fn].apply(null, args));
+  const stored = a.__stored();
+  return { a, jc: a.DB.draft.jointCheck, stored: stored && stored.draft ? stored.draft.jointCheck : undefined };
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    ['12', '-2', '3.5', 'x', ''].forEach(v => { r[v === '' ? 'empty' : v] = canon(jn4After([['setJointPain', 'knee', v]], { knee: 7 }).jc); });
+    const toes = jn4After([['setJointPain', 'toes', '5']], { knee: 2 });
+    r.toes = canon(toes.stored);
+    const proto = jn4After([['setJointPain', '__proto__', '5']], { knee: 2 });
+    r.proto = canon(proto.stored);
+    r.protoOwn = Object.keys(proto.a.DB.draft.jointCheck);
+  } catch(e){ threw = e.message; }
+  ok("JNT-04 clamps: '12' stores 10, '-2' stores 0, '3.5' stores 4, 'x' and an empty box clear the area, and 'toes' or '__proto__' change nothing",
+     !threw && r['12'] === canon({ knee: 10 }) && r['-2'] === canon({ knee: 0 }) && r['3.5'] === canon({ knee: 4 })
+     && r.x === canon({}) && r.empty === canon({}) && r.toes === canon({ knee: 2 }) && r.proto === canon({ knee: 2 })
+     && JSON.stringify(r.protoOwn) === JSON.stringify(['knee']), { threw, r });
+}
+/* WR-02 (11.1-REVIEW): `change` fires as focus moves to the next box, so a render() there destroyed the
+   box Ian had just tapped and closed the phone's keyboard (measured in headless Chrome, see
+   11.1-REVIEW-FIX.md). The harness has no focus, so the check encodes the mechanism: the change wrapper
+   leaves #app as it was, writes the stored value back into its own box, and redraws only #jc-hint. */
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    jnStart(a);
+    a.go('train');
+    const doc = a.__sandbox.document, app = doc.getElementById('app');
+    r.container = jn4Card(a.viewActive()).includes('<div id="jc-hint"></div>');
+    const fire = v => fireAction(a, 'change', fakeEl({ action: 'setJointPain', area: 'knee' }, { value: v }));
+    app.innerHTML = 'UNTOUCHED';
+    doc.getElementById('jc-knee').value = '4';
+    fire('4');
+    r.app = app.innerHTML;
+    r.knee = a.DB.draft.jointCheck.knee;
+    r.hint4 = doc.getElementById('jc-hint').innerHTML;
+    doc.getElementById('jc-knee').value = '12';
+    fire('12');
+    r.box12 = doc.getElementById('jc-knee').value;
+    r.hint12 = doc.getElementById('jc-hint').innerHTML;
+    doc.getElementById('jc-knee').value = '';
+    fire('');
+    r.hintEmpty = doc.getElementById('jc-hint').innerHTML;
+    r.appAfter = app.innerHTML;
+    r.stored = canon(a.__stored().draft.jointCheck);
+    /* The full card still draws the same hint on the next render. */
+    a.DB.draft.jointCheck = { knee: 4 };
+    r.rendered = jn4Card(a.viewActive()).includes('<div id="jc-hint"><div class="coach"');
+  } catch(e){ threw = e.message; }
+  ok('JNT-04 WR-02 pain change: typing a pain value redraws only the hint (3–4, then 5 or more, then none) and the clamped value in its own box, never re-renders the Log screen, and still saves the draft',
+     !threw && r.container && r.app === 'UNTOUCHED' && r.appAfter === 'UNTOUCHED' && r.knee === 4
+     && r.hint4.includes('Pain 3–4') && r.box12 === '10' && r.hint12.includes('Pain 5 or more') && r.hintEmpty === ''
+     && r.stored === canon({}) && r.rendered, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    r.fill = canon(jn4After([['fillJointZeros']], { knee: 3, bowled: true }).jc);
+    r.fillStored = canon(jn4After([['fillJointZeros']], { knee: 3, bowled: true }).stored);
+    const fireable = jn4After([], { knee: 3 });
+    const btn = controlsIn(jn4Card(fireable.a.viewActive())).find(c => c.data.action === 'fillJointZeros');
+    r.button = !!btn && btn.tag === 'button';
+    if(btn) fireAction(fireable.a, 'click', fakeEl(btn.data));
+    r.fired = canon(fireable.a.DB.draft.jointCheck);
+  } catch(e){ threw = e.message; }
+  const want = canon({ knee: 3, elbow: 0, wrist: 0, back: 0, bowled: true });
+  ok('JNT-04 fill: Fill blanks with 0 fills only the empty areas and leaves bowled alone, from the call and from a tap',
+     !threw && r.fill === want && r.fillStored === want && r.button === true && r.fired === canon({ knee: 3, elbow: 0, wrist: 0, back: 0 }), { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    r.yes = canon(jn4After([['setJointBowled', '1']]).jc);
+    r.again = canon(jn4After([['setJointBowled', '1'], ['setJointBowled', '1']]).jc);
+    const no = jn4After([['setJointBowled', '0']]);
+    r.no = canon(no.jc);
+    r.noStored = canon(no.stored);
+    r.junk = canon(jn4After([['setJointBowled', '0'], ['setJointBowled', 'x']]).jc);
+  } catch(e){ threw = e.message; }
+  ok("JNT-04 bowled: Yes stores true, Yes again clears it, No stores an explicit false, and 'x' changes nothing",
+     !threw && r.yes === canon({ bowled: true }) && r.again === canon({}) && r.no === canon({ bowled: false })
+     && r.noStored === canon({ bowled: false }) && r.junk === canon({ bowled: false }), { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const no = jn4After([['setJointBowled', '0']]);
+    const tags = jn4Card(no.a.viewActive()).match(/<button[^>]*data-action="setJointBowled"[^>]*>[^<]*<\/button>/g) || [];
+    r.tags = tags;
+    const noTag = tags.find(t => />No</.test(t)) || '', yesTag = tags.find(t => />Yes</.test(t)) || '';
+    r.order = tags.length === 2 && />No</.test(tags[0]) && />Yes</.test(tags[1]);
+    r.noActive = /class="active"/.test(noTag) && /aria-pressed="true"/.test(noTag) && /data-v="0"/.test(noTag);
+    r.yesIdle = !/class="active"/.test(yesTag) && /aria-pressed="false"/.test(yesTag) && /data-v="1"/.test(yesTag);
+    const tap = jn4After([]);
+    const yesBtn = controlsIn(jn4Card(tap.a.viewActive())).find(c => c.data.action === 'setJointBowled' && c.data.v === '1');
+    if(yesBtn) fireAction(tap.a, 'click', fakeEl(yesBtn.data));
+    r.tapped = canon(tap.a.DB.draft.jointCheck);
+  } catch(e){ threw = e.message; }
+  ok('JNT-04 bowled segments: No and Yes render in that order, the stored answer is the active, pressed one, and a tap on Yes stores true',
+     !threw && r.order === true && r.noActive === true && r.yesIdle === true && r.tapped === canon({ bowled: true }), { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const card = v => jn4Card(jn4After([['setJointPain', 'knee', v]]).a.viewActive());
+    const c4 = card('4'), c6 = card('6'), c2 = card('2');
+    r.four = c4.includes('Pain 3–4: next Joints day repeats the same dose, with no ⬆ Add weight.') && !c4.includes('Pain 5 or more');
+    r.six = c6.includes('Pain 5 or more: next Joints day, lower the load, range, step or sets for whatever hurts. Sharp or catching pain, new weakness or numbness: stop that exercise and get seen.') && !c6.includes('Pain 3–4');
+    r.two = !c2.includes('Pain 3–4') && !c2.includes('Pain 5 or more') && !c2.includes('class="coach"');
+    r.warm = /<div class="coach" style="background:var\(--warm-bg\);border:1px solid var\(--warm-bd\)">/.test(c4);
+  } catch(e){ threw = e.message; }
+  ok('JNT-04 hints: a highest pain of 3–4 shows the repeat-the-dose hint, 5 or more the step-back hint, and 0–2 no hint at all',
+     !threw && r.four === true && r.six === true && r.two === true && r.warm === true, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const t = jn4After([['setJointPain', 'knee', '0'], ['setJointBowled', '0']]);
+    const s = jn4Finish(t.a);
+    r.saved = s && s.jointCheck;
+  } catch(e){ threw = e.message; }
+  ok('JNT-04 explicit false: knee 0 and bowled No are stored on the session as {knee:0, bowled:false}, never dropped as empty',
+     !threw && canon(r.saved) === canon({ knee: 0, bowled: false }), { threw, r });
+}
+/* Edit a stored Joints session, optionally answer next morning on the STORED row while the edit is open
+   (as Today would), then re-save. Returns the draft's check, the knee input's value and the saved check. */
+function jn4EditResave(a, jc, morningAfterOpen){
+  const s = jn4Stored(a, 'jE1', jc, -2);
+  a.DB.draft = null;
+  a.__sandbox.editSession(a.DB.sessions.indexOf(s));
+  const out = { draft: a.DB.draft ? JSON.parse(JSON.stringify(a.DB.draft.jointCheck || null)) : 'no draft' };
+  if(!a.DB.draft) return out;
+  const knee = jn4Inputs(jn4Card(a.viewActive())).find(x => x.area === 'knee');
+  out.kneeValue = knee ? knee.value : null;
+  if(morningAfterOpen !== undefined){
+    const row = a.DB.sessions.find(z => z.id === 'jE1');
+    row.jointCheck.morning = morningAfterOpen;
+  }
+  a.__sandbox.finishWorkout();
+  const saved = a.DB.sessions.filter(z => z.id === 'jE1');
+  out.rows = saved.length;
+  out.saved = saved[0] && saved[0].jointCheck;
+  return out;
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    Object.assign(r, jn4EditResave(jnApp(), { knee: 4, bowled: true, morning: false }));
+  } catch(e){ threw = e.message; }
+  ok('JNT-04 edit: editing a finished Joints session prefills knee 4 and bowled (never the morning answer), and the re-save keeps all three',
+     !threw && canon(r.draft) === canon({ knee: 4, bowled: true }) && r.kneeValue === '4'
+     && r.rows === 1 && canon(r.saved) === canon({ knee: 4, bowled: true, morning: false }), { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    Object.assign(r, jn4EditResave(jnApp(), { knee: 2 }, true));
+  } catch(e){ threw = e.message; }
+  ok('JNT-04 edit ordering: a next-morning answer given while an edit is open survives the re-save (Pitfall 7)',
+     !threw && r.rows === 1 && canon(r.saved) === canon({ knee: 2, morning: true }), { threw, r });
+}
+const JN4_STORED_ROW = '(DB.sessions||[]).find(z=> z && z.id === d.editRef)';
+{
+  const r = {};
+  let threw = null;
+  try {
+    const m = jnMutant(JN4_STORED_ROW, 'null');
+    r.changed = m.changed;
+    m.a.DB = populatedDB(m.a);
+    m.a.DB.routineMode = '4day';
+    Object.assign(r, jn4EditResave(m.a, { knee: 2 }, true));
+  } catch(e){ threw = e.message; }
+  ok("JNT-04 mutant: without finishWorkout's stored-row lookup, the Pitfall-7 re-save loses the next-morning answer",
+     !threw && r.changed === true && canon(r.saved) === canon({ knee: 2 }), { threw, r });
+}
+
+const JN4_FULL = () => ({ knee: 4, elbow: 0, wrist: 1, back: 2, bowled: true, morning: false });
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    const fields = a.COLLECTIONS.sessions.columns.map(c => c.field);
+    const full = jn4Stored(a, 'jX1', JN4_FULL(), -3);
+    const rows = a.__sandbox.sessionRows(full);
+    const last = rows[rows.length - 1];
+    r.last = last;
+    r.keys = JSON.stringify(Object.keys(last || {})) === JSON.stringify(fields);
+    r.count = rows.filter(x => String(x.exercise).startsWith('After-session check')).length;
+    const morn = a.__sandbox.sessionRows(jn4Stored(a, 'jX2', { morning: true }, -5));
+    r.morn = morn[morn.length - 1] && morn[morn.length - 1].exercise;
+    r.none = a.__sandbox.sessionRows(jn4Stored(a, 'jX3', undefined, -7)).some(x => String(x.exercise).includes('After-session check'));
+  } catch(e){ threw = e.message; }
+  const label = 'After-session check: knee 4, elbow 0, wrist 1, low back 2; bowled in last 48 h: yes; next morning back to normal: no';
+  ok('JNT-04 export: a Joints session with a check ends in one After-session check row with no set, weight or reps, an unanswered part is left out, and no check means no row',
+     !threw && !!r.last && r.last.exercise === label && r.last.set === null && r.last.weight === null && r.last.reps === null
+     && r.last.workout === JN && r.keys === true && r.count === 1
+     && r.morn === 'After-session check: next morning back to normal: yes' && r.none === false, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    jn4Stored(a, 'jX1', JN4_FULL(), -3);
+    r.md = a.buildMarkdownExport().split('\n').filter(l => l.includes('After-session check: knee 4'));
+  } catch(e){ threw = e.message; }
+  ok("JNT-04 export file: the Markdown export writes the check as one Workouts row whose set, weight and reps cells are '—'",
+     !threw && r.md.length === 1 && /\|\s*—\s*\|\s*—\s*\|\s*—\s*\|\s*$/.test(r.md[0]), { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    const backup = jc => {
+      const s = jnSession('jB1', -3, [{ name: 'Pallof press', sets: [{ w: '15', r: '10', skipped: false }] }]);
+      if(jc !== undefined) s.jointCheck = jc;
+      return JSON.parse(JSON.stringify(Object.assign(a.__sandbox.blank(), { sessions: [s] })));
+    };
+    r.with = a.validateBackup(backup(JN4_FULL()));
+    r.junk = a.validateBackup(backup('x'));
+    r.without = a.validateBackup(backup(undefined));
+  } catch(e){ threw = e.message; }
+  ok('JNT-04 backups: validateBackup accepts a backup with a check, one whose check is junk, and one without any',
+     !threw && r.with === null && r.junk === null && r.without === null, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const m = jnMutant('"SPECIALIZED — JOINTS": { group:"joints"', '"SPECIALIZED — JOINTS (older build)": { group:"joints"');
+    r.changed = m.changed;
+    const a = m.a;
+    a.DB = populatedDB(a);
+    a.DB.routineMode = '4day';
+    const s = jnSession('jO1', -3, [{ name: 'Step-down', sets: [] }, { name: '45° back extension', sets: [] },
+      { name: 'Pallof press', sets: [{ w: '15', r: '10', skipped: false }] }]);
+    s.jointCheck = JN4_FULL();
+    s.mtime = Date.now();
+    a.DB.sessions.push(s);
+    a.__sandbox.sortSessions();
+    const idx = () => a.DB.sessions.findIndex(z => z.id === 'jO1');
+    a.DB.draft = null;
+    a.__sandbox.editSession(idx());
+    r.draft = a.DB.draft;
+    const stale = JSON.parse(JSON.stringify(a.DB));
+    const old = stale.sessions.find(z => z.id === 'jO1');
+    delete old.jointCheck;
+    old.mtime = s.mtime - 60000;
+    stale.updatedAt = (a.DB.updatedAt || 0) + 60000;
+    const merged = a.mergeDB(stale, JSON.parse(JSON.stringify(a.DB)));
+    const mrow = merged.sessions.find(z => z.id === 'jO1');
+    r.merge = mrow && mrow.jointCheck;
+    a.__sandbox.changeSessionDate(idx(), dayOff(-2));
+    r.date = a.DB.sessions[idx()].date === dayOff(-2);
+    r.dated = a.DB.sessions[idx()].jointCheck;
+    const from = a.__sandbox.exEnsure('Pallof press'), into = a.__sandbox.exEnsure('Band Pallof press');
+    a.DB.sessions[idx()].entries[2].exId = from;
+    r.merged = a.__sandbox.exMerge(from, into);
+    r.renamed = a.DB.sessions[idx()].entries[2].name;
+    r.exm = a.DB.sessions[idx()].jointCheck;
+  } catch(e){ threw = e.message; }
+  const want = canon(JN4_FULL());
+  ok('JNT-04 older build: a build without the Joints program refuses to edit the session but keeps its jointCheck through mergeDB, changeSessionDate and exMerge',
+     !threw && r.changed === true && r.draft === null && canon(r.merge) === want && r.date === true && canon(r.dated) === want
+     && r.merged === true && r.renamed === 'Band Pallof press' && canon(r.exm) === want, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    const s = jn4Stored(a, 'jP1', JN4_FULL(), -60);
+    s.deletedAt = Date.now() - 40 * 86400000;
+    const kept = jn4Stored(a, 'jP2', JN4_FULL(), -50);
+    kept.deletedAt = Date.now() - 5 * 86400000;
+    const noAnswer = jn4Stored(a, 'jP3', { knee: 3, bowled: false }, -60);
+    noAnswer.deletedAt = s.deletedAt;
+    a.__sandbox.pruneDeleted();
+    r.left = s.jointCheck;
+    r.noAnswer = 'jointCheck' in noAnswer;
+    r.entries = s.entries.length;
+    r.stub = !!a.DB.sessions.find(z => z.id === 'jP1');
+    r.recent = canon(kept.jointCheck) === canon(JN4_FULL());
+    /* A stub holding only the answer is left as it is: a second prune changes nothing. */
+    const before = canon(a.DB.sessions);
+    a.__sandbox.pruneDeleted();
+    r.stable = canon(a.DB.sessions) === before;
+  } catch(e){ threw = e.message; }
+  ok('JNT-04 prune: a Joints session deleted 40 days ago loses its pain values and bowled with its entries but keeps its stub and its next-morning answer (CR-01: the merge would only put it back), one with no answer keeps no jointCheck, a second prune changes nothing, and one deleted 5 days ago keeps its check',
+     !threw && canon(r.left) === canon({ morning: false }) && r.noAnswer === false && r.entries === 0 && r.stub === true
+     && r.recent === true && r.stable === true, { threw, r });
+}
+{
+  const r = { cases: [] };
+  let threw = null;
+  try {
+    [['string', 'x'], ['array', []], ['object', { knee: '<img src=x onerror=alert(1)>', back: 11, bowled: 'yes', morning: 1 }]].forEach(([name, jc], i) => {
+      const a = jnApp();
+      const s = jn4Stored(a, 'jH' + i, jc, -3);
+      const hist = jn3Open(a, s);
+      const rows = a.__sandbox.sessionRows(s);
+      a.DB.draft = null;
+      a.__sandbox.editSession(a.DB.sessions.indexOf(s));
+      const draft = a.DB.draft ? a.DB.draft.jointCheck : 'no draft';
+      const inputs = jn4Inputs(jn4Card(a.viewActive()));
+      r.cases.push({ name,
+        line: hist.includes('Joint check'), img: hist.includes('<img'),
+        row: rows.some(x => String(x.exercise).includes('After-session check')),
+        draft: canon(draft), values: inputs.map(x => x.value) });
+    });
+  } catch(e){ threw = e.message; }
+  ok('JNT-04 hostile: a string, an array or junk values in jointCheck draw no History line, no raw <img, no export row, an empty edit draft and empty inputs',
+     !threw && r.cases.length === 3 && r.cases.every(c => c.line === false && c.img === false && c.row === false
+       && c.draft === canon({}) && JSON.stringify(c.values) === JSON.stringify(['', '', '', ''])), { threw, r });
+}
+{
+  const a = jnApp();
+  ok('JNT-04 schema: the after-session check needs no schema bump, SCHEMA is still 20', a.SCHEMA === 20, a.SCHEMA);
+}
+
+/* ── JNT-04 (11.1-05): "Back to normal this morning?" on Today, the day after a Joints session ──
+   Every session here is a plain object with an id, a dayOff date, an endedAt and an entries array,
+   pushed onto the instance's own DB; populatedDB never gains one. The harness clock is Friday
+   7 Aug 2026 12:00 Chicago (afternoon), so yesterday is dayOff(-1). */
+const JN5_Q = 'Back to normal this morning?';
+const JN5_YES = 'Back to normal — logged.';
+const JN5_NO = 'Not back to normal yet — ease off whatever still hurts next Joints day.';
+function jn5Add(a, id, extra){
+  const s = Object.assign({ id, workout: JN, date: dayOff(-1), endedAt: 9, mtime: 1000, extras: {},
+    entries: [{ name: 'Pallof press', sets: [{ w: '15', r: '10', skipped: false }] }] }, extra);
+  a.DB.sessions.push(s);
+  a.__sandbox.sortSessions();
+  return s;
+}
+const jn5Row = (db, id) => (db.sessions || []).find(s => s && s.id === id) || null;
+const jn5Html = a => a.__sandbox.document.getElementById('app').innerHTML || '';
+const jn5Toast = a => a.__sandbox.document.getElementById('toast').textContent;
+const jn5Ctrls = html => controlsIn(html).filter(c => c.data.action === 'setMorningCheck').map(c => ({ id: c.data.id, v: c.data.v }));
+/* A stored jointCheck without the answer's own clock (CR-01), so a check can compare what Ian answered;
+   the clock is asserted separately wherever it matters. A clock that is not a positive number stays in,
+   so a broken stamp still fails the comparison. */
+const jn5Plain = jc => {
+  if(!jc || typeof jc !== 'object' || Array.isArray(jc)) return jc;
+  const c = Object.assign({}, jc);
+  if(typeof c.morningAt === 'number' && c.morningAt > 0) delete c.morningAt;
+  return c;
+};
+/* Fire the setMorningCheck control on Today whose data-id and data-v match; false when none rendered. */
+function jn5Tap(a, id, v){
+  const c = controlsIn(a.viewToday()).find(x => x.data.action === 'setMorningCheck' && x.data.id === id && x.data.v === v);
+  if(c) fireAction(a, 'click', fakeEl(c.data));
+  return !!c;
+}
+/* Today's cards in order after the greeting, the backup and storage banners left out. */
+function jn5Cards(html){
+  const s = String(html || ''), h = s.indexOf('</h1>');
+  return s.slice(h < 0 ? 0 : h).split('<div class="card"').slice(1)
+    .filter(c => !c.includes('Back up your data') && !c.includes('This device is out of storage'));
+}
+/* One Joints session yesterday on populatedDB (4-day mode), answered by a tap on Today; returns the
+   app, the push spy and the stale copy a second device still holds (the row before the answer,
+   updatedAt a minute past this instance's frozen clock, so the stale side is the newer one). */
+function jn5Answer(a, v){
+  jn5Add(a, 'jn-y', { jointCheck: { knee: 2 } });
+  a.DB.updatedAt = 1000;
+  a.go('today');
+  const spy = spyPushes(a);
+  const tapped = jn5Tap(a, 'jn-y', v);
+  const local = clone(a.DB);
+  const stale = clone(local);
+  const sr = jn5Row(stale, 'jn-y');
+  if(sr){ sr.jointCheck = { knee: 2 }; sr.mtime = 1000; }
+  stale.updatedAt = a.__sandbox.Date.now() + 60000;
+  const once = a.mergeDB(clone(stale), clone(local));
+  const twice = a.mergeDB(clone(stale), clone(once));
+  return { tapped, spy, local, stale, once, twice };
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp(x => jn5Add(x, 'jn-y', { jointCheck: { knee: 2 } }));
+    const html = a.viewToday();
+    r.q = html.indexOf(JN5_Q);
+    r.start = html.indexOf('data-action="startWorkout"');
+    r.first = (jn5Cards(html)[0] || '').includes(JN5_Q);
+    r.ctrls = jn5Ctrls(html);
+    r.labels = (html.match(/<button[^>]*data-action="setMorningCheck"[^>]*>[^<]*<\/button>/g) || []).map(t => t.replace(/<[^>]*>/g, ''));
+    r.kicker = html.includes('Joints day · next morning');
+    r.helper = html.includes('Knee, elbow, wrist and low back, after yesterday’s Joints day.');
+  } catch(e){ threw = e.message; }
+  ok('JNT-04 tracer: the day after a Joints session, Today asks "Back to normal this morning?" first, ahead of the workout card, with Not yet (0) and Yes, back to normal (1) on that session',
+     !threw && r.q >= 0 && r.start > r.q && r.first && r.kicker && r.helper
+     && canon(r.ctrls) === canon([{ id: 'jn-y', v: '0' }, { id: 'jn-y', v: '1' }])
+     && canon(r.labels) === canon(['Not yet', 'Yes, back to normal']), { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    const before = 1000;
+    const out = jn5Answer(a, '1');
+    const row = jn5Row(a.DB, 'jn-y');
+    r.tapped = out.tapped;
+    r.jc = row && row.jointCheck;
+    r.mtime = row && row.mtime;
+    r.now = a.__sandbox.Date.now();
+    r.pushes = out.spy.n;
+    r.updated = a.DB.updatedAt !== before;
+    r.toast = jn5Toast(a);
+    const html = jn5Html(a), cards = jn5Cards(html);
+    r.logged = (cards[cards.length - 1] || '').includes(JN5_YES);
+    r.question = html.includes(JN5_Q);
+    r.ctrls = jn5Ctrls(html);
+    r.after = html.indexOf('Change answer') > html.indexOf('What did you do today?') && html.indexOf('What did you do today?') >= 0;
+  } catch(e){ threw = e.message; }
+  ok('JNT-04 tracer (tap): Yes stores morning true on that session with its own clock (morningAt, the row mtime left alone, CR-01) and save() (one push, updatedAt bumped), toasts, and the card moves to the end reading "Back to normal — logged." with Change answer (0)',
+     !threw && r.tapped && canon(jn5Plain(r.jc)) === canon({ knee: 2, morning: true }) && r.jc.morningAt === r.now && r.mtime === 1000 && r.pushes === 1 && r.updated
+     && r.toast === 'Logged: back to normal' && r.logged && !r.question && r.after
+     && canon(r.ctrls) === canon([{ id: 'jn-y', v: '0' }]), { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const out = jn5Answer(jnApp(), '1');
+    r.staleNewer = out.stale.updatedAt > out.local.updatedAt;
+    r.once = jn5Row(out.once, 'jn-y') && jn5Row(out.once, 'jn-y').jointCheck;
+    r.twice = jn5Row(out.twice, 'jn-y') && jn5Row(out.twice, 'jn-y').jointCheck;
+  } catch(e){ threw = e.message; }
+  ok('JNT-04 tracer (replay): a stale device holding the unanswered row (mtime 1000, newer updatedAt) never overwrites morning true, and replaying it again still keeps it',
+     !threw && r.staleNewer && canon(jn5Plain(r.once)) === canon({ knee: 2, morning: true }) && canon(jn5Plain(r.twice)) === canon({ knee: 2, morning: true }), { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp();
+    const out = jn5Answer(a, '0');
+    const row = jn5Row(a.DB, 'jn-y');
+    r.tapped = out.tapped;
+    r.jc = row && row.jointCheck;
+    r.explicit = !!row && !!row.jointCheck && row.jointCheck.morning === false;
+    r.pushes = out.spy.n;
+    r.toast = jn5Toast(a);
+    r.text = jn5Html(a).includes(JN5_NO);
+    r.once = jn5Row(out.once, 'jn-y') && jn5Row(out.once, 'jn-y').jointCheck;
+    r.twice = jn5Row(out.twice, 'jn-y') && jn5Row(out.twice, 'jn-y').jointCheck;
+  } catch(e){ threw = e.message; }
+  ok('JNT-04 explicit false: Not yet stores morning as an explicit false, toasts, and the stale-device merge and its replay both keep false',
+     !threw && r.tapped && r.explicit && canon(jn5Plain(r.jc)) === canon({ knee: 2, morning: false }) && r.pushes === 1
+     && r.toast === 'Logged: not back to normal' && r.text
+     && canon(jn5Plain(r.once)) === canon({ knee: 2, morning: false }) && canon(jn5Plain(r.twice)) === canon({ knee: 2, morning: false }), { threw, r });
+}
+const JN5_MERGE_CALL = 'out.sessions = mergeMorningAnswers(r, l, out.sessions);';
+{
+  const r = {};
+  let threw = null;
+  try {
+    const m = jnMutant(JN5_MERGE_CALL, '');
+    r.changed = m.changed;
+    m.a.DB = populatedDB(m.a);
+    m.a.DB.routineMode = '4day';
+    const out = jn5Answer(m.a, '1');
+    r.local = jn5Row(out.local, 'jn-y') && jn5Row(out.local, 'jn-y').jointCheck;
+    r.mtime = jn5Row(out.local, 'jn-y') && jn5Row(out.local, 'jn-y').mtime;
+    r.once = jn5Row(out.once, 'jn-y') && jn5Row(out.once, 'jn-y').jointCheck;
+  } catch(e){ threw = e.message; }
+  ok("JNT-04 mutant (CR-01): without mergeDB's call to mergeMorningAnswers, the row keeps mtime 1000, the newer stale copy wins the tie, and the morning answer is lost",
+     !threw && r.changed === true && canon(jn5Plain(r.local)) === canon({ knee: 2, morning: true }) && r.mtime === 1000
+     && canon(r.once) === canon({ knee: 2 }), { threw, r });
+}
+{
+  const a = jnApp();
+  const f = a.__sandbox.setMorningCheck;
+  const src = typeof f === 'function' ? Function.prototype.toString.call(f) : '';
+  const stripComments = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+  const pushers = Object.keys(a.__sandbox).filter(k => {
+    const g = a.__sandbox[k];
+    if(typeof g !== 'function') return false;
+    const s = stripComments(Function.prototype.toString.call(g));
+    return /\bDB\.draft\b/.test(s) && /(?<![\w.$])save\(\)/.test(s);
+  }).sort();
+  ok('JNT-04 draft-free: setMorningCheck exists, its source (comments included) never names DB.draft, and the draft pushers are still exactly exPick, finishWorkout and pickEx',
+     typeof f === 'function' && !/DB\.draft/.test(src) && canon(pushers) === canon(DRAFT_PUSHERS), { type: typeof f, pushers });
+}
+/* This instance's clock at 08:00 Chicago on the frozen calendar day (the morning card order), built
+   the same way as f2Evening. */
+function jnMorning(a){
+  const ms = Date.parse('2026-08-07T13:00:00Z'), Base = a.__sandbox.Date;
+  function Morning(...args){
+    if(!new.target) return new Base(ms).toString();
+    return args.length ? new Base(...args) : new Base(ms);
+  }
+  Morning.prototype = Base.prototype;
+  Morning.now = () => ms; Morning.parse = Base.parse; Morning.UTC = Base.UTC;
+  a.__sandbox.Date = Morning;
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = loadApp(APP_PATH);
+    a.DB = a.blank();
+    jn5Add(a, 'jn-y');
+    jnMorning(a);
+    const cards = jn5Cards(a.viewToday());
+    r.count = cards.length;
+    r.first = (cards[0] || '').includes('Morning weigh-in');
+    r.second = (cards[1] || '').includes(JN5_Q);
+    r.rest = cards.slice(2).every(c => !c.includes(JN5_Q) && !c.includes('Morning weigh-in'));
+  } catch(e){ threw = e.message; }
+  ok('JNT-04 placement (morning, not weighed): Morning weigh-in leads, the S7 question comes right after it, before every other card',
+     !threw && r.count > 2 && r.first && r.second && r.rest, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp(x => jn5Add(x, 'jn-y'));
+    jnMorning(a);
+    const html = a.viewToday(), cards = jn5Cards(html);
+    r.first = (cards[0] || '').includes(JN5_Q);
+    r.weighLast = /weigh-in/i.test(cards[cards.length - 1] || '');
+    r.beforeWorkout = html.indexOf(JN5_Q) < html.indexOf('data-action="startWorkout"');
+  } catch(e){ threw = e.message; }
+  ok('JNT-04 placement (morning, weighed): once both are weighed in, the S7 question is the first card, ahead of the weather and workout cards',
+     !threw && r.first && r.weighLast && r.beforeWorkout, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp(x => jn5Add(x, 'jn-y'));
+    f2Evening(a);
+    const cards = jn5Cards(a.viewToday());
+    r.first = (cards[0] || '').includes(JN5_Q);
+    r.second = (cards[1] || '').includes('What did you do today?');
+  } catch(e){ threw = e.message; }
+  ok('JNT-04 placement (evening): the S7 question is still asked all evening, first, ahead of "What did you do today?"',
+     !threw && r.first && r.second, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp(x => jn5Add(x, 'jn-y', { jointCheck: { morning: true } }));
+    const cards = jn5Cards(a.viewToday());
+    r.last = (cards[cards.length - 1] || '').includes(JN5_YES);
+    r.before = (cards[cards.length - 2] || '').includes('What did you do today?');
+    r.once = cards.filter(c => c.includes('Joints day · next morning')).length;
+  } catch(e){ threw = e.message; }
+  ok('JNT-04 answered placement: once answered, the S7 card moves after "What did you do today?" to the end of Today',
+     !threw && r.last && r.before && r.once === 1, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp(x => { jn5Add(x, 'jn-b', { endedAt: 20 }); jn5Add(x, 'jn-a', { endedAt: 10, jointCheck: { knee: 1 } }); });
+    r.ctrls = jn5Ctrls(a.viewToday());
+    r.tapped = jn5Tap(a, 'jn-b', '1');
+    r.b = jn5Row(a.DB, 'jn-b').jointCheck;
+    r.a = jn5Row(a.DB, 'jn-a').jointCheck;
+    r.aMtime = jn5Row(a.DB, 'jn-a').mtime;
+  } catch(e){ threw = e.message; }
+  ok('JNT-04 two sessions: with two Joints sessions yesterday the card asks about the later one (endedAt 20), and answering it leaves the other untouched',
+     !threw && canon(r.ctrls) === canon([{ id: 'jn-b', v: '0' }, { id: 'jn-b', v: '1' }]) && r.tapped
+     && canon(jn5Plain(r.b)) === canon({ morning: true }) && canon(r.a) === canon({ knee: 1 }) && r.aMtime === 1000, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const shows = seed => { const a = jnApp(seed); return a.viewToday().includes(JN5_Q); };
+    r.twoDays = shows(x => jn5Add(x, 'jn-2', { date: dayOff(-2) }));
+    r.skipped = shows(x => jn5Add(x, 'jn-s', { skipped: true, entries: [] }));
+    r.deleted = shows(x => jn5Add(x, 'jn-d', { deletedAt: 5 }));
+    r.pull = shows(x => jn5Add(x, 'p-y', { workout: 'PULL 1', entries: [{ name: 'Pull-up', sets: [{ w: '0', r: '8', skipped: false }] }] }));
+    r.today = shows(x => jn5Add(x, 'jn-t', { date: dayOff(0) }));
+    r.noCheck = shows(x => jn5Add(x, 'jn-n'));
+  } catch(e){ threw = e.message; }
+  ok('JNT-04 no card: a Joints session two days ago or today, a skipped or deleted one, or a Pull day yesterday asks nothing; yesterday\'s Joints session without a check still asks',
+     !threw && !r.twoDays && !r.skipped && !r.deleted && !r.pull && !r.today && r.noCheck, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp(x => {
+      jn5Add(x, 'jn-y');
+      jn5Add(x, 'jn-d', { deletedAt: 5 });
+      jn5Add(x, 'jn-s', { skipped: true, entries: [] });
+      jn5Add(x, 'p-y', { workout: 'PULL 1', entries: [{ name: 'Pull-up', sets: [{ w: '0', r: '8', skipped: false }] }] });
+    });
+    const spy = spyPushes(a);
+    const before = canon(a.DB.sessions);
+    const f = a.__sandbox.setMorningCheck;
+    [['nope', '1'], ['jn-d', '1'], ['jn-y', '2'], ['jn-y', 1], ['jn-y', undefined], ['p-y', '1'], ['jn-s', '1'], [undefined, '1']]
+      .forEach(([id, v]) => f(id, v));
+    r.same = canon(a.DB.sessions) === before;
+    r.pushes = spy.n;
+    jn5Row(a.DB, 'jn-y').deletedAt = 7;
+    r.gone = !a.viewToday().includes(JN5_Q);
+  } catch(e){ threw = e.message; }
+  ok('JNT-04 refusals: an unknown, deleted or skipped id, a Pull session, or a value other than \'0\'/\'1\' changes no session and pushes nothing; a deleted session\'s card is gone on the next render',
+     !threw && r.same && r.pushes === 0 && r.gone, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp(x => jn5Add(x, 'jn-y', { jointCheck: { morning: true } }));
+    a.go('today');
+    r.tapped = jn5Tap(a, 'jn-y', '0');
+    const row = jn5Row(a.DB, 'jn-y');
+    r.explicit = row.jointCheck.morning === false;
+    r.toast = jn5Toast(a);
+    const html = jn5Html(a);
+    r.text = html.includes(JN5_NO);
+    r.ctrls = jn5Ctrls(html);
+    r.label = /data-action="setMorningCheck"[^>]*>Change answer<\/button>/.test(html);
+  } catch(e){ threw = e.message; }
+  ok('JNT-04 change answer: from back to normal, Change answer stores an explicit false, toasts, and the card reads the not-yet line with Change answer (1)',
+     !threw && r.tapped && r.explicit && r.toast === 'Logged: not back to normal' && r.text && r.label
+     && canon(r.ctrls) === canon([{ id: 'jn-y', v: '1' }]), { threw, r });
+}
+const JN5_HOSTILE_ID = 'j"><img src=x>';
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp(x => jn5Add(x, JN5_HOSTILE_ID));
+    const html = a.viewToday();
+    r.raw = html.includes('"><img');
+    r.ids = jn5Ctrls(html).map(c => c.id);
+    r.tapped = jn5Tap(a, JN5_HOSTILE_ID, '1');
+    r.jc = jn5Row(a.DB, JN5_HOSTILE_ID).jointCheck;
+  } catch(e){ threw = e.message; }
+  ok('JNT-04 hostile id: a session id carrying markup is escaped into the double-quoted data-id, decodes back to the exact id, and answers that session',
+     !threw && !r.raw && r.ids.length === 2 && r.ids.every(i => i === JN5_HOSTILE_ID) && r.tapped && canon(jn5Plain(r.jc)) === canon({ morning: true }), { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    /* A card whose data-id could never find its session again (a number, an empty or a missing id)
+       would be a question nobody can answer, so none is drawn. */
+    r.cases = [42, '', null].map(id => {
+      const a = jnApp(x => jn5Add(x, 'tmp', { id }));
+      return a.viewToday().includes(JN5_Q);
+    });
+  } catch(e){ threw = e.message; }
+  ok('JNT-04 unusable id: yesterday\'s Joints session with a numeric, empty or missing id draws no card',
+     !threw && canon(r.cases) === canon([false, false, false]), { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    r.cases = ['x', ['morning'], { morning: 'yes' }, { morning: 1 }].map(jc => {
+      const a = jnApp(x => jn5Add(x, 'jn-h', { jointCheck: jc }));
+      const html = a.viewToday();
+      const tapped = jn5Tap(a, 'jn-h', '1');
+      return { q: html.includes(JN5_Q), tapped, jc: jn5Row(a.DB, 'jn-h').jointCheck };
+    });
+  } catch(e){ threw = e.message; }
+  ok('JNT-04 hostile jointCheck: a string, an array or a non-boolean morning renders the unanswered card without throwing, and answering stores a clean morning true',
+     !threw && r.cases.length === 4 && r.cases.every(c => c.q && c.tapped && c.jc && c.jc.morning === true)
+     && canon(jn5Plain(r.cases[0].jc)) === canon({ morning: true }) && canon(jn5Plain(r.cases[1].jc)) === canon({ morning: true }), { threw, r });
+}
+
+/* ── CR-01 (11.1-REVIEW): the next-morning answer merges apart from its session row ──
+   Two devices change the same Joints session before they sync: one answers on Today through the real
+   setMorningCheck, the other re-saves an edit through the real editSession and finishWorkout. Both
+   changes must survive in either merge order, and replaying either stale copy must change nothing. */
+function cr01Base(){
+  return { id: 'jY', workout: JN, date: dayOff(-1), startedAt: null, endedAt: 2000, durationMin: 30, extras: {}, note: '',
+    stairs: null, entries: [{ name: 'Step-down', sets: [{ w: '8', r: '8', skipped: false }] }], jointCheck: { knee: 3 }, mtime: 1000 };
+}
+function cr01Device(){
+  const a = jnApp();
+  a.DB.sessions.push(clone(cr01Base()));
+  a.__sandbox.sortSessions();
+  return a;
+}
+const cr01Row = db => (db.sessions || []).find(s => s && s.id === 'jY') || null;
+/* The edit: reps 8 to 9 and knee to `knee`, re-saved through the real edit path. */
+function cr01Edit(a, knee){
+  a.DB.draft = null;
+  a.__sandbox.editSession(a.DB.sessions.indexOf(cr01Row(a.DB)));
+  a.DB.draft.entries[0].sets[0].r = '9';
+  a.DB.draft.jointCheck = Object.assign({}, a.DB.draft.jointCheck, { knee });
+  a.__sandbox.finishWorkout();
+  return clone(a.DB);
+}
+const cr01Pick = db => { const s = cr01Row(db); return s ? { r: s.entries[0].sets[0].r, jc: jn5Plain(s.jointCheck) } : null; };
+{
+  const r = {};
+  let threw = null;
+  try {
+    /* Direction 1: A answers "Not yet"; B, which never received it, re-saves an edit (knee 3 to 1, so only
+       the answer pauses the next Joints day). */
+    const A = cr01Device(), B = cr01Device();
+    A.__sandbox.setMorningCheck('jY', '0');
+    const a1 = clone(A.DB), b1 = cr01Edit(B, 1);
+    const m1 = A.mergeDB(clone(a1), clone(b1)), m2 = A.mergeDB(clone(b1), clone(a1));
+    r.d1 = [cr01Pick(m1), cr01Pick(m2)];
+    r.d1Replay = [A.mergeDB(clone(a1), clone(m1)), A.mergeDB(clone(m1), clone(b1)), A.mergeDB(clone(m1), clone(m1))].map(cr01Pick);
+    A.DB = A.mergeDB(clone(b1), clone(a1));
+    const gate = A.__sandbox.jointGate(JN, null);
+    r.gate = gate && { paused: gate.paused, morningFalse: gate.morningFalse, max: gate.max };
+    /* Direction 2: B's edit lands a minute before A, still holding the old copy, taps "Yes". */
+    const C = cr01Device(), D = cr01Device();
+    const d2 = cr01Edit(D, 4);
+    cr01Row(d2).mtime = C.__sandbox.Date.now() - 60000;
+    C.__sandbox.setMorningCheck('jY', '1');
+    const c2 = clone(C.DB);
+    r.tapMtime = cr01Row(c2).mtime;
+    const n1 = C.mergeDB(clone(c2), clone(d2)), n2 = C.mergeDB(clone(d2), clone(c2));
+    r.d2 = [cr01Pick(n1), cr01Pick(n2)];
+    r.d2Replay = [C.mergeDB(clone(c2), clone(n1)), C.mergeDB(clone(n1), clone(c2)), C.mergeDB(clone(d2), clone(n2))].map(cr01Pick);
+  } catch(e){ threw = e.message; }
+  const want1 = canon({ r: '9', jc: { knee: 1, morning: false } }), want2 = canon({ r: '9', jc: { knee: 4, morning: true } });
+  ok('JNT-04 CR-01 concurrent: an answer on one device and an edit re-saved on another both survive, in either merge order, and replaying either stale copy changes nothing',
+     !threw && r.d1.concat(r.d1Replay).every(x => canon(x) === want1) && r.d2.concat(r.d2Replay).every(x => canon(x) === want2), { threw, r });
+  ok("JNT-04 CR-01 concurrent (gate): after the merge, the dropped-by-overwrite \"Not yet\" still pauses the next Joints day's ⬆ Add weight",
+     !threw && canon(r.gate) === canon({ paused: true, morningFalse: true, max: 1 }), { threw, r });
+  ok('JNT-04 CR-01 concurrent (no re-stamp): the tap leaves the row mtime at 1000, so a stale copy can never carry its sets over a newer edit',
+     !threw && r.tapMtime === 1000, { threw, r });
+}
+/* An answer as the merge reads it, computed here independently of the app: the clock is a positive
+   finite number or 0, and on a tie false beats true. */
+function cr01Ans(s){
+  const jc = s && s.jointCheck;
+  if(!jc || typeof jc !== 'object' || Array.isArray(jc) || typeof jc.morning !== 'boolean') return null;
+  const at = typeof jc.morningAt === 'number' && isFinite(jc.morningAt) && jc.morningAt > 0 ? jc.morningAt : 0;
+  return { v: jc.morning, at };
+}
+const cr01Over = (a, b) => a.at !== b.at ? a.at > b.at : (a.v === false && b.v === true);
+function cr01Db(cr, row, updatedAt){
+  const d = cr.blank();
+  d.sessions = row ? [row] : [];
+  d.updatedAt = updatedAt;
+  return d;
+}
+const cr01Perms = xs => xs.length <= 1 ? [xs] : xs.flatMap((x, i) => cr01Perms(xs.slice(0, i).concat(xs.slice(i + 1))).map(p => [x].concat(p)));
+{
+  /* Seeded three-replica laws (overlay #97, #95): every order and both groupings give the answer that is the
+     maximum over every copy, the rest of the row from the copy with the newest mtime (all distinct here),
+     and a merge of the result with itself or with any input changes nothing. Copies may lack the row (a
+     hard delete), be tombstones, carry no answer, or carry a clock that is missing, zero or not a number. */
+  const cr = loadApp(APP_PATH);
+  const rand = mulberry32(20261213);
+  const AT = [undefined, 0, 5, 5, 9, '9e99', -1, null];
+  const fails = [];
+  let checked = 0;
+  for(let n = 0; n < 150; n++){
+    const mt = [100, 200, 300].sort(() => rand() - 0.5);
+    const reps = [];
+    const dbs = [0, 1, 2].map(i => {
+      if(rand() < 0.15) return cr01Db(cr, null, 10 + i);
+      const row = { id: 'jL', workout: JN, date: dayOff(-1), endedAt: 5, extras: {}, mtime: mt[i],
+        entries: [{ name: 'Step-down', sets: [{ w: '8', r: String(10 + i), skipped: false }] }] };
+      if(rand() < 0.25) row.deletedAt = 50;
+      const p = rand();
+      if(p < 0.7){
+        row.jointCheck = { knee: i, morning: rand() < 0.5 };
+        const at = AT[Math.floor(rand() * AT.length)];
+        if(at !== undefined) row.jointCheck.morningAt = at;
+      } else if(p < 0.85) row.jointCheck = { knee: i };
+      reps.push(row);
+      return cr01Db(cr, row, 10 + i);
+    });
+    if(!reps.length) continue;
+    const answers = reps.map(cr01Ans).filter(Boolean);
+    const want = answers.length ? answers.reduce((b, x) => cr01Over(x, b) ? x : b) : null;
+    const top = reps.reduce((b, x) => x.mtime > b.mtime ? x : b);
+    cr01Perms([0, 1, 2]).forEach(([x, y, z]) => [false, true].forEach(lw => {
+      const g1 = cr.mergeDB(cr.mergeDB(clone(dbs[x]), clone(dbs[y]), lw), clone(dbs[z]), lw);
+      const g2 = cr.mergeDB(clone(dbs[x]), cr.mergeDB(clone(dbs[y]), clone(dbs[z]), lw), lw);
+      [g1, g2].forEach((g, gi) => {
+        checked++;
+        const s = (g.sessions || []).find(q => q && q.id === 'jL');
+        const got = cr01Ans(s);
+        const okAns = want ? (got && got.v === want.v && got.at === want.at) : got === null;
+        const okRow = s && s.entries[0].sets[0].r === top.entries[0].sets[0].r && !!s.deletedAt === !!top.deletedAt
+          && (s.jointCheck && 'knee' in s.jointCheck ? s.jointCheck.knee : null) === (top.jointCheck && 'knee' in top.jointCheck ? top.jointCheck.knee : null);
+        const again = [g].concat(dbs).every(d => canon((cr.mergeDB(clone(d), clone(g), lw).sessions || []).find(q => q && q.id === 'jL')) === canon(s)
+          && canon((cr.mergeDB(clone(g), clone(d), lw).sessions || []).find(q => q && q.id === 'jL')) === canon(s));
+        if(!(okAns && okRow && again) && fails.length < 3) fails.push({ n, order: [x, y, z], lw, gi, want, got, okRow, again });
+      });
+    }));
+  }
+  ok('JNT-04 CR-01 laws: over 150 seeded three-replica fixtures, every order and both groupings give the newest answer across every copy (false wins a clock tie, a missing answer never erases one), the rest of the row from the newest mtime, and re-merging the result with itself or any input changes nothing',
+     checked > 1000 && fails.length === 0, { checked, fails });
+}
+{
+  const cr = loadApp(APP_PATH);
+  const row = (mtime, jc, extra) => Object.assign({ id: 'jT', workout: JN, date: dayOff(-1), endedAt: 5, extras: {}, mtime,
+    entries: [{ name: 'Step-down', sets: [{ w: '8', r: String(mtime), skipped: false }] }] }, jc ? { jointCheck: jc } : {}, extra || {});
+  const answerIn = db => cr01Ans((db.sessions || []).find(q => q && q.id === 'jT'));
+  const everyWay = dbs => {
+    const out = [];
+    cr01Perms([0, 1, 2]).forEach(([x, y, z]) => [false, true].forEach(lw => {
+      out.push(cr.mergeDB(cr.mergeDB(clone(dbs[x]), clone(dbs[y]), lw), clone(dbs[z]), lw));
+      out.push(cr.mergeDB(clone(dbs[x]), cr.mergeDB(clone(dbs[y]), clone(dbs[z]), lw), lw));
+    }));
+    return out;
+  };
+  /* A tie on every clock the merge compares: the same row mtime, the same updatedAt, the same answer clock. */
+  const tie = [true, false, true].map(v => cr01Db(cr, row(500, { morning: v, morningAt: 7 }), 900));
+  const tieAns = everyWay(tie).map(answerIn);
+  ok('JNT-04 CR-01 tie: three copies tied on the row mtime, updatedAt and the answer clock give "Not yet" in every order and grouping',
+     tieAns.length === 24 && tieAns.every(x => x && x.v === false && x.at === 7), tieAns.slice(0, 3));
+  /* Answered on A, deleted on B without the answer, restored on C from B's copy: the restored row keeps it. */
+  const restore = [cr01Db(cr, row(1, { morning: false, morningAt: 5 }), 10), cr01Db(cr, row(2, null, { deletedAt: 2 }), 20), cr01Db(cr, row(3), 30)];
+  const restored = everyWay(restore).map(db => (db.sessions || []).find(q => q && q.id === 'jT'));
+  ok('JNT-04 CR-01 tombstone: an answer given before a delete survives a newer tombstone and a newer restore that never held it, in every order and grouping',
+     restored.length === 24 && restored.every(s => s && !s.deletedAt && s.entries[0].sets[0].r === '3' && s.jointCheck && s.jointCheck.morning === false && s.jointCheck.morningAt === 5),
+     restored.slice(0, 2));
+  /* A copy from before the answer had a clock (row touched, no morningAt) against a clocked answer on an
+     older row: the newer row stays, and the clocked answer wins it. */
+  const legacy = cr.mergeDB(cr01Db(cr, row(5000, { morning: true }), 10), cr01Db(cr, row(1000, { morning: false, morningAt: 3000 }), 20));
+  const ls = (legacy.sessions || []).find(q => q && q.id === 'jT');
+  ok('JNT-04 CR-01 unclocked answer: an answer stored without morningAt loses to any stamped one, and the row still comes from the newer mtime',
+     !!ls && ls.entries[0].sets[0].r === '5000' && ls.jointCheck.morning === false && ls.jointCheck.morningAt === 3000, ls && ls.jointCheck);
+  /* An older build merges whole rows (the frozen mergeDB_legacy stands in for it): its copy without the
+     answer can win the cloud, and the next merge on a current build puts the answer back. */
+  const cloud = cr01Db(cr, row(1000, { knee: 2, morning: true, morningAt: 4000 }), 100);
+  const oldDevice = cr01Db(cr, row(1000, { knee: 2 }), 200);
+  const oldWrite = cr.mergeDB_legacy(clone(cloud), clone(oldDevice));
+  const healed = cr.mergeDB(clone(oldWrite), clone(cloud));
+  const oldRow = (oldWrite.sessions || []).find(q => q && q.id === 'jT'), healedRow = (healed.sessions || []).find(q => q && q.id === 'jT');
+  ok('JNT-04 CR-01 older build: a whole-row merge from a build without the answer clock can drop the answer from the cloud, and the next current merge puts it back',
+     !!oldRow && !!healedRow && canon(oldRow.jointCheck) === canon({ knee: 2 }) && canon(healedRow.jointCheck) === canon({ knee: 2, morning: true, morningAt: 4000 }),
+     { old: oldRow && oldRow.jointCheck, healed: healedRow && healedRow.jointCheck });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    /* A stored clock that runs ahead (another device, or a hand-edited backup): Change answer still wins. */
+    const a = jnApp(x => jn5Add(x, 'jn-f', { jointCheck: { morning: true, morningAt: 1e15 } }));
+    const other = clone(a.DB);
+    a.__sandbox.setMorningCheck('jn-f', '0');
+    r.at = jn5Row(a.DB, 'jn-f').jointCheck.morningAt;
+    const m = a.mergeDB(clone(other), clone(a.DB));
+    r.merged = jn5Row(m, 'jn-f').jointCheck;
+    /* A re-saved edit keeps the stored clock exactly, so an old answer never looks new. */
+    Object.assign(r, { resave: jn4EditResave(jnApp(), { knee: 2, morning: true, morningAt: 4242 }).saved });
+  } catch(e){ threw = e.message; }
+  ok('JNT-04 CR-01 clock: Change answer moves the clock past a stored one that runs ahead and wins the merge, and a re-saved edit keeps the stored clock unchanged',
+     !threw && r.at === 1e15 + 1 && canon(r.merged) === canon({ morning: false, morningAt: 1e15 + 1 })
+     && canon(r.resave) === canon({ knee: 2, morning: true, morningAt: 4242 }), { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp(x => { jn5Add(x, 'jn-2', { date: dayOff(-2), jointCheck: { knee: 1 } }); jn5Add(x, 'jn-3', { date: dayOff(-3) }); });
+    const spy = spyPushes(a);
+    a.go('today'); a.viewToday();
+    jnMorning(a); a.viewToday();
+    f2Evening(a); a.viewToday();
+    const two = jn5Row(a.DB, 'jn-2'), three = jn5Row(a.DB, 'jn-3');
+    r.two = two.jointCheck; r.three = 'jointCheck' in three; r.mtimes = [two.mtime, three.mtime]; r.pushes = spy.n;
+  } catch(e){ threw = e.message; }
+  ok('JNT-04 missed morning: Today never records an answer Ian did not tap; a Joints session from an earlier day keeps no morning answer at all',
+     !threw && canon(r.two) === canon({ knee: 1 }) && r.three === false && canon(r.mtimes) === canon([1000, 1000]) && r.pushes === 0, { threw, r });
+}
+{
+  /* The F2 escape, decode and button checks only cover S7 if these two corpus states really draw it. */
+  const states = f2Corpus().filter(c => c.label.startsWith("Today: yesterday's Joints session"));
+  const open = states[0] ? states[0].html : '', done = states[1] ? states[1].html : '';
+  ok('JNT-04 corpus: the two F2 Today states draw the S7 card, open with both answers and answered with Change answer',
+     states.length === 2 && open.includes(JN5_Q) && jn5Ctrls(open).length === 2
+     && done.includes(JN5_NO) && canon(jn5Ctrls(done)) === canon([{ id: 'jn-f2', v: '1' }]), states.map(c => c.label));
+}
+
+/* ── JNT-05: pain on one Joints day pauses ⬆ Add weight on the next (Phase 11.1, plan 06) ──
+   jn6Hist seeds one finished Joints session: the back extension at bodyweight 0×15, 0×15 in slot 1 and
+   the Pallof press at 15×12, 15×12 in slot 2 (both at the top of their range), with the given jointCheck.
+   Sessions are pushed and then sorted, so array order is date order, as finishWorkout leaves it. */
+const JN6_COACH = '<div class="coach" style="background:var(--warm-bg);border:1px solid var(--warm-bd)">';
+const JN6_REPEAT = 'Last Joints day: pain 3–4 (knee 4). <strong>⬆ Add weight is paused today</strong> — repeat the same dose.';
+const JN6_PAUSED = 'Add weight is paused today';
+function jn6Hist(b, id, n, jc, extra){
+  const set = (w, r) => ({ w: String(w), r: String(r), skipped: false });
+  const s = jnSession(id, n, [
+    { name: 'Step-down', sets: [] },
+    { name: '45° back extension', sets: [set(0, 15), set(0, 15)] },
+    { name: 'Pallof press', sets: [set(15, 12), set(15, 12)] },
+  ]);
+  if(jc !== undefined) s.jointCheck = jc;
+  if(extra) Object.assign(s, extra);
+  b.DB.sessions.push(s);
+  b.__sandbox.sortSessions();
+}
+/* A fresh Joints draft over the seeded history, rendered. */
+function jn6Render(seed){
+  const a = jnApp(seed);
+  jnStart(a);
+  return { a, html: a.viewActive() };
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const { html } = jn6Render(b => jn6Hist(b, 'jg-1', -7, { knee: 4 }));
+    r.banner = html.includes(JN6_REPEAT);
+    const at = html.indexOf(JN6_REPEAT), coachAt = html.lastIndexOf(JN6_COACH, at);
+    r.inCoach = at > 0 && coachAt >= 0 && !html.slice(coachAt, at).includes('</div>');
+    r.beforeWarm = at > 0 && at < html.indexOf('data-key="warmup"');
+    r.flags = html.split('class="flag"').length - 1;
+  } catch(e){ threw = e.message; }
+  ok('JNT-05 tracer: pain 4 in the knee last Joints day puts the warm "repeat the same dose" banner above the Warm-up and takes every ⬆ flag off the Log screen',
+     !threw && r.banner && r.inCoach && r.beforeWarm && r.flags === 0, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const { html } = jn6Render(b => jn6Hist(b, 'jg-1', -7, { knee: 1 }));
+    r.banner = html.includes(JN6_PAUSED);
+    r.flag2 = jnFlag(jnCard(html, 2));
+    r.flag1 = jnFlag(jnCard(html, 1));
+  } catch(e){ threw = e.message; }
+  ok('JNT-05 clean control: pain 1 last Joints day shows no banner, and the Pallof press card keeps "⬆ Add weight → 17.5 lb"',
+     !threw && r.banner === false && r.flag2 === '⬆ Add weight → 17.5 lb' && r.flag1 === '⬆ Small plate or harder variation', { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp(b => jn6Hist(b, 'jg-1', -7, { knee: 9 }));
+    a.DB.draft = null;
+    a.__sandbox.startWorkout('PUSH 1');
+    const html = a.viewActive();
+    r.workout = a.DB.draft && a.DB.draft.workout;
+    r.banner = html.includes(JN6_PAUSED);
+    const g = jnFn(a, 'jointGate');
+    r.gate = g ? g('PUSH 1', null) : 'missing';
+    r.own = g ? g('toString', null) : 'missing';
+    r.joints = g ? !!(g(JN, null) || {}).paused : 'missing';
+  } catch(e){ threw = e.message; }
+  ok('JNT-05 scope: a PUSH 1 draft never shows the banner, and jointGate answers null for any workout that is not an own Joints key',
+     !threw && r.workout === 'PUSH 1' && r.banner === false && r.gate === null && r.own === null && r.joints === true, { threw, r });
+}
+/* The S3 banner rows (UI-SPEC S3). JN6_LOWER is the step-back tail every row but "repeat the dose" ends with. */
+const JN6_LOWER = ' <strong>⬆ Add weight is paused today.</strong> Lower the load, range, step or sets for whatever hurt.';
+const JN6_MORNING = 'Last Joints day: not back to normal the next morning.' + JN6_LOWER;
+/* What a jointCheck on the last Joints day draws on the next one: the banner sentence after the
+   warning icon (or '' when there is none) and how many ⬆ flags the Log screen holds. */
+function jn6State(jc){
+  const { html } = jn6Render(b => jn6Hist(b, 'jg-1', -7, jc));
+  const at = html.indexOf(JN6_COACH);
+  const coach = at < 0 ? '' : html.slice(at + JN6_COACH.length, html.indexOf('</div>', at));
+  const text = coach.includes('Last Joints day') ? coach.slice(coach.indexOf('Last Joints day')) : '';
+  return { text, flags: html.split('class="flag"').length - 1, flag2: jnFlag(jnCard(html, 2)) };
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    r.five = jn6State({ knee: 5 });
+    r.fourNo = jn6State({ knee: 4, morning: false });
+    r.fourYes = jn6State({ knee: 4, morning: true });
+  } catch(e){ threw = e.message; }
+  ok('JNT-05 bands: pain 5 reads "5 or more" with the step-back tail; pain 4 with a "Not yet" morning reads "3–4 …, and not back to normal the next morning" with the tail; pain 4 with a good morning stays "repeat the same dose"',
+     !threw && r.five.text === 'Last Joints day: pain 5 or more (knee 5).' + JN6_LOWER && r.five.flags === 0
+     && r.fourNo.text === 'Last Joints day: pain 3–4 (knee 4), and not back to normal the next morning.' + JN6_LOWER && r.fourNo.flags === 0
+     && r.fourYes.text === JN6_REPEAT && r.fourYes.flags === 0, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    r.low = jn6State({ knee: 1, morning: false });
+    r.only = jn6State({ morning: false });
+    r.fine = jn6State({ knee: 1, morning: true });
+  } catch(e){ threw = e.message; }
+  ok('JNT-05 morning: a "Not yet" answer alone pauses (pain 1 or no pain at all) with the "not back to normal" banner; pain 1 and back to normal shows no banner and keeps the flags',
+     !threw && r.low.text === JN6_MORNING && r.low.flags === 0 && r.only.text === JN6_MORNING && r.only.flags === 0
+     && r.fine.text === '' && r.fine.flag2 === '⬆ Add weight → 17.5 lb', { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try { r.s = jn6State({ knee: 4, elbow: 2, wrist: 3, back: 6 }); } catch(e){ threw = e.message; }
+  ok('JNT-05 areas: only the areas at 3 or more are named, in knee, elbow, wrist, low back order, and the highest sets the band',
+     !threw && r.s.text === 'Last Joints day: pain 5 or more (knee 4, wrist 3, low back 6).' + JN6_LOWER, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try { r.three = jn6State({ knee: 3 }); r.two = jn6State({ knee: 2 }); } catch(e){ threw = e.message; }
+  ok('JNT-05 boundary: pain of exactly 3 pauses with the 3–4 banner; pain 2 does not, and the flag stays',
+     !threw && r.three.text === 'Last Joints day: pain 3–4 (knee 3). <strong>⬆ Add weight is paused today</strong> — repeat the same dose.'
+     && r.three.flags === 0 && r.two.text === '' && r.two.flag2 === '⬆ Add weight → 17.5 lb', { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const w = jc => { const d = jnStart(jnApp(b => jn6Hist(b, 'jg-1', -7, jc))); return d.entries[2].sets.map(x => x.w).concat(d.entries[1].sets.map(x => x.w)); };
+    r.paused = w({ knee: 4 });
+    r.morning = w({ morning: false });
+    r.clean = w({ knee: 1 });
+  } catch(e){ threw = e.message; }
+  ok('JNT-05 prefill: while paused the Pallof press starts at the last weight, 15 (never raised, never lowered); after a clean day it starts at 17.5',
+     !threw && canon(r.paused) === canon(['15', '15', '0', '0']) && canon(r.morning) === canon(['15', '15', '0', '0'])
+     && canon(r.clean) === canon(['17.5', '17.5', '0', '0']), { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const older = (b, jc) => jn6Hist(b, 'jg-old', -14, jc);
+    r.behind = jn6Render(b => { older(b, { knee: 6 }); jn6Hist(b, 'jg-new', -7, { knee: 1 }); }).html.includes(JN6_PAUSED);
+    const sk = jn6Render(b => { older(b, { knee: 6 }); b.DB.sessions.push({ id: 'jg-skip', workout: JN, date: dayOff(-3), skipped: true, reason: '', entries: [], stairs: null }); b.__sandbox.sortSessions(); }).html;
+    r.skipped = sk.includes('Last Joints day: pain 5 or more (knee 6).' + JN6_LOWER);
+  } catch(e){ threw = e.message; }
+  ok('JNT-05 ordering: an older painful Joints day behind a newer clean one does not pause; a newer skipped Joints day is passed over and the painful one still does',
+     !threw && r.behind === false && r.skipped === true, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp(b => { jn6Hist(b, 'jg-old', -14, { knee: 6 }); jn6Hist(b, 'jg-new', -7, { knee: 1 }); });
+    a.DB.draft = null;
+    a.__sandbox.editSession(a.DB.sessions.findIndex(s => s.id === 'jg-new'));
+    r.editRef = a.DB.draft && a.DB.draft.editRef;
+    const html = a.viewActive();
+    r.banner = html.includes('Last Joints day: pain 5 or more (knee 6).' + JN6_LOWER);
+    r.flags = html.split('class="flag"').length - 1;
+    const g = jnFn(a, 'jointGate');
+    r.unskipped = g ? !!(g(JN, null) || {}).paused : 'missing';
+  } catch(e){ threw = e.message; }
+  ok('JNT-05 edit: editing the newer clean Joints day judges it by the older painful one, never by itself (the 5-or-more banner, no flags)',
+     !threw && r.editRef === 'jg-new' && r.banner && r.flags === 0 && r.unskipped === false, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp(b => jn6Hist(b, 'jg-1', -7, { knee: 1 }));
+    const d = jnStart(a);
+    d.jointCheck = { knee: 8, back: 9 };
+    const html = a.viewActive();
+    r.banner = html.includes(JN6_PAUSED);
+    r.flag2 = jnFlag(jnCard(html, 2));
+    const g = jnFn(a, 'jointGate');
+    const src = g ? Function.prototype.toString.call(g).replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '') : '';
+    r.draftFree = !!g && !/DB\.draft/.test(src) && !/\bdraft\b/.test(src);
+  } catch(e){ threw = e.message; }
+  ok('JNT-05 live: pain typed into today\'s own check never hides today\'s flags, and jointGate\'s source never reads the draft',
+     !threw && r.banner === false && r.flag2 === '⬆ Add weight → 17.5 lb' && r.draftFree, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const first = jn6Render(null);
+    r.firstBanner = first.html.includes(JN6_PAUSED);
+    const g = jnFn(first.a, 'jointGate');
+    r.firstGate = g ? g(JN, null) : 'missing';
+    r.noCheck = jn6State(undefined);
+  } catch(e){ threw = e.message; }
+  ok('JNT-05 empty: the first Joints day ever has no gate and no banner; a Joints day after one with no check stored shows no banner and the normal flags',
+     !threw && r.firstBanner === false && r.firstGate === null && r.noCheck.text === '' && r.noCheck.flag2 === '⬆ Add weight → 17.5 lb', { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    r.states = [{ knee: '9' }, 'x', ['9'], null, { knee: 9.5, back: -1, morning: 'false' }, { knee: '<b>9</b>' }].map(jc => {
+      const s = jn6State(jc);
+      const d = jnStart(jnApp(b => jn6Hist(b, 'jg-1', -7, jc)));
+      return { text: s.text, flag2: s.flag2, w: d.entries[2].sets[0].w };
+    });
+  } catch(e){ threw = e.message; }
+  ok('JNT-05 hostile: a jointCheck of strings, an array, null, out-of-range numbers or markup pauses nothing, throws nothing, and prefills the raise',
+     !threw && r.states.every(s => s.text === '' && s.flag2 === '⬆ Add weight → 17.5 lb' && s.w === '17.5'), { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const m = jnMutApp('paused: max >= 3 ||', 'paused: max > 3 ||', b => jn6Hist(b, 'jg-1', -7, { knee: 3 }));
+    r.changed = m.changed;
+    jnStart(m.a);
+    r.mutBanner = m.a.viewActive().includes(JN6_PAUSED);
+    r.realBanner = jn6State({ knee: 3 }).text !== '';
+  } catch(e){ threw = e.message; }
+  ok('JNT-05 mutant: with the threshold made strict (">" for ">="), pain of exactly 3 no longer pauses, so the boundary check would catch it',
+     !threw && r.changed === true && r.mutBanner === false && r.realBanner === true, { threw, r });
+}
+/* ── JNT-05: the Joints day says "never to failure" and carries the step-back guidance (D-04) ── */
+const JN6_WARM = '<p>5 minutes of easy cardio, then a few hip hinges and shallow step-downs. No ramp: this day stays light.</p>';
+const JN6_EXCEPTION = '<p>The Joints day is the exception: never to failure there. See <strong>The Joints day</strong> below.</p>';
+const JN6_ABOUT = '<p>About 40–45 minutes with the finisher. One station at a time: all sets of an exercise before moving on.</p>';
+/* A live draft of `workout` in a fresh app, with the given accordions open, rendered. */
+function jn6Log(workout, open){
+  const a = jnApp(null);
+  (open || []).forEach(k => a.accOpen.add(k));
+  a.DB.draft = null;
+  a.__sandbox.startWorkout(workout);
+  return { a, html: a.viewActive() };
+}
+/* The program guide's sections as {t, b}: b is null while the section is closed. */
+function jn6Guide(html){
+  return String(html || '').split('<div class="phase-card">').slice(1).map(c => {
+    const t0 = c.indexOf('<span class="phase-title" style="font-size:14px">'), t1 = c.indexOf('</span>', t0);
+    const b0 = c.indexOf('<div class="phase-body">');
+    return { t: c.slice(t0 + '<span class="phase-title" style="font-size:14px">'.length, t1),
+             b: b0 < 0 ? null : c.slice(b0 + '<div class="phase-body">'.length, c.lastIndexOf('</div>', c.lastIndexOf('</div>') - 1)) };
+  });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const j = jn6Log(JN), p = jn6Log('PUSH 1');
+    const sub = h => { const i = h.indexOf('<p class="subtitle">'); return i < 0 ? null : h.slice(i + '<p class="subtitle">'.length, h.indexOf('</p>', i)); };
+    r.joints = sub(j.html); r.want = j.a.fmtDate(j.a.DB.draft.date) + ' · never to failure';
+    r.jointsBeat = j.html.includes('beat last by');
+    r.push = sub(p.html); r.pushWant = p.a.fmtDate(p.a.DB.draft.date) + ' · beat last by ≥1 rep';
+    const b = jnApp(null);
+    b.DB.draft = null;
+    b.__sandbox.startBackdate(JN);
+    const bh = b.viewActive();
+    r.past = bh.includes('· past entry') && !bh.includes('never to failure') && !bh.includes('beat last by');
+  } catch(e){ threw = e.message; }
+  ok('JNT-05 header: a live Joints day reads "{date} · never to failure" with no "beat last by"; PUSH 1 still reads "· beat last by ≥1 rep"; a backdated Joints day keeps "· past entry"',
+     !threw && r.joints === r.want && r.jointsBeat === false && r.push === r.pushWant && r.past, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const j = jn6Log(JN, ['warmup']).html, p = jn6Log('PUSH 1', ['warmup']).html;
+    r.body = j.includes(JN6_WARM);
+    r.noBar = !j.includes('empty bar');
+    r.pushBar = p.includes('empty bar') && !p.includes(JN6_WARM);
+  } catch(e){ threw = e.message; }
+  ok('JNT-05 warm-up: the Joints Warm-up reads easy cardio, hip hinges and step-downs with no ramp and no empty bar; PUSH 1 keeps its empty-bar ramp',
+     !threw && r.body && r.noBar && r.pushBar, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const shut = jn6Log(JN).html, open = jn6Log(JN, ['jointguide']);
+    const G = open.a.JOINT_GUIDE_HTML;
+    r.type = typeof G;
+    const ctl = controlsIn(shut).filter(c => c.data.action === 'toggleAcc' && c.data.key === 'jointguide');
+    r.ctl = ctl.length;
+    const at = shut.indexOf('data-key="jointguide"');
+    r.title = at > 0 && shut.slice(at, shut.indexOf('</button>', at)).includes('How hard, and when to step back');
+    r.order = at > shut.indexOf('data-key="warmup"') && shut.indexOf('data-key="warmup"') > 0 && at < shut.indexOf('<div class="ex-card">');
+    r.closed = typeof G === 'string' && G.length > 0 && !shut.includes(G);
+    r.opened = typeof G === 'string' && G.length > 0 && open.html.includes('<div class="phase-body">' + G + '</div>');
+    r.push = jn6Log('PUSH 1', ['jointguide']).html.includes('jointguide');
+  } catch(e){ threw = e.message; }
+  ok('JNT-05 guidance: "How hard, and when to step back" sits after the Warm-up and before the first card, closed by default, opens to JOINT_GUIDE_HTML, and PUSH 1 has none',
+     !threw && r.ctl === 1 && r.title && r.order && r.closed && r.opened && r.push === false, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp(null);
+    const go = a.guideOpen;
+    r.exported = !!go;
+    if(go){ go.add(1); go.add(3); }
+    const secs = jn6Guide(a.viewPicker());
+    r.titles = secs.map(s => s.t);
+    r.rep = secs[1] && secs[1].b === a.GUIDE[1].b + JN6_EXCEPTION;
+    r.joints = secs[3] && secs[3].t === 'The Joints day' && secs[3].b === JN6_ABOUT + a.JOINT_GUIDE_HTML;
+  } catch(e){ threw = e.message; }
+  ok('JNT-05 guide (4-day): "Rep ranges & how hard to push" ends with the Joints exception, and "The Joints day" follows "How to progress" with the timing line and the guidance',
+     !threw && r.exported && canon(r.titles) === canon(['The split & schedule', 'Rep ranges & how hard to push', 'How to progress', 'The Joints day', 'Warm-up', 'Cardio', 'Optional add-ons'])
+     && r.rep && r.joints, { threw, r });
+}
+{
+  const r = {};
+  let threw = null;
+  try {
+    const a = jnApp(null);
+    a.DB.routineMode = '3day';
+    if(a.guideOpen) for(let i = 0; i < 8; i++) a.guideOpen.add(i);
+    const html = a.viewPicker(), secs = jn6Guide(html);
+    r.titles = secs.map(s => s.t);
+    r.gtitles = (a.GUIDE || []).map(s => s.t);
+    r.none = !html.includes('The Joints day') && !html.includes('never to failure');
+    r.rep = secs[1] && secs[1].b === a.GUIDE[1].b;
+  } catch(e){ threw = e.message; }
+  ok('JNT-05 guide (3-day): the guide is GUIDE as written, with no Joints section and no exception paragraph',
+     !threw && r.titles.length > 0 && canon(r.titles) === canon(r.gtitles) && r.none && r.rep, { threw, r });
+}
+{
+  const G = app.JOINT_GUIDE_HTML;
+  ok('JNT-05 not medical advice: the Joints guidance says the pain numbers are a tracking convention, not a tested safety line, and never to failure',
+     typeof G === 'string' && G.includes('The pain numbers are a tracking convention, not a tested safety line.') && G.includes('Never to failure on this day.'), typeof G);
+}
 /* Every async block must settle before the summary prints or the process exits; asyncBlock()
    already turns a throw or a timeout into a FAIL, so Promise.all here never rejects. */
 Promise.all(pendingAsync).then(async () => {

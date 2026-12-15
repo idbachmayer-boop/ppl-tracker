@@ -39,6 +39,7 @@ in `.planning/REQUIREMENTS.md`.
 - [x] **Phase 9: Equipment and Weight Steps** - Each exercise gets a synced equipment type, its own 2.5 or 5 lb step, step-aware deloads and warm-ups, and plate math for its own bar. (completed 2026-10-13)
 - [x] **Phase 10: Log Page — History and Skip** - The last 5 sessions open inline from "Last time", and a whole exercise can be skipped with an optional reason and undone. (completed 2026-11-11)
 - [ ] **Phase 11: Lawn, Journal and Weather Loop** - Cool-day watering hold, rain history in its own synced collection, 💧 in the outlook, journal marks, and a weather fetch that backs off offline.
+- [ ] **Phase 11.1: Joint and Tendon Resilience Day** (INSERTED) - A sixth specialized "Joints" day with swappable alternates, each-side, seconds and cm logging, a pain check that pauses the next add-weight suggestions, and three new stretches.
 - [ ] **Phase 12: Sleep Card and Erase** - A morning sleep card on Today, and a local Erase that keeps the workout in progress or is the documented exception.
 - [ ] **Phase 13: Strength Index and Poor-Sleep Intensity** - A strength index from 100 on Progress and Today, and a one-tap 10%-lighter offer after a poor night.
 
@@ -220,6 +221,70 @@ Plans:
 - [ ] 11-05-PLAN.md — Ship after the code review: pre-flight, Ian pushes and merges with a merge commit (the schema-20 door, with the honest sync-pause rollback), live bytes checked, then the phone checks: rain marks, offline behaviour, the second device, and the April lawn items (end-of-phase UAT)
 
 **UI hint**: yes
+
+### Phase 11.1: Joint and Tendon Resilience Day (INSERTED)
+
+**Goal**: Ian can run a joint and tendon resilience session as his 4th day. It has a swappable alternate
+for every busy station, logs each-side reps, seconds and step height the way he does them, and records how
+his joints felt, so the next session backs off instead of adding weight when something hurt.
+**Depends on**: Phase 11 (it builds on the merged Phase 11 tree, SCHEMA 20).
+**Requirements**: JNT-01, JNT-02, JNT-03, JNT-04, JNT-05, JNT-06
+**Verification**: Automated checks, plus a joint-day session on Ian's phone.
+**Spec**: `C:\Main Vault\40-49 Interests & Media\47. Fitness\Joint and Tendon Resilience Day.md`, only
+§ "Final plan and takeaways" and § "For implementation". Decisions: `11.1-CONTEXT.md`. Design:
+`11.1-UI-SPEC.md` (approved).
+**Success Criteria** (what must be TRUE):
+
+  1. "Joints" appears as a sixth Specialized option on Today, in Train and in History → Add a past workout,
+     and starts a workout with the spec's slots. The medicine-ball throw is off until added (JNT-01).
+
+  2. Every slot's exercise can be swapped for the spec's alternates mid-workout, and each alternate shows
+     its own "Last time" (JNT-02).
+
+  3. A side plank logs seconds, a per-side exercise is labelled "each side", and a step-down's height is
+     logged and shown in cm in the Log, History, Progress and the export, never in the plate math, e1RM or
+     PRs (JNT-03).
+
+  4. After a joint-day workout Ian can record pain for four areas and bowling, and the next morning answer
+     "back to normal?" on Today. It syncs to his other device on that session, with no new collection and
+     no schema bump (JNT-04).
+
+  5. The joint day shows no "to failure" advice. After pain of 3 or more, or a "not back to normal" answer,
+     the next joint day pauses its add-weight suggestions and says why (JNT-05).
+
+  6. Three new stretches appear in Core & mobility, and no past day's stretch count or streak changes
+     (JNT-06).
+
+**Plans:** 6/7 plans executed
+
+Plans:
+**Wave 1**
+
+- [x] 11.1-01-PLAN.md — The Joints day, its alternates, the off-by-default throw, and the bedtime stretches (JNT-01, JNT-02, JNT-06)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
+- [x] 11.1-02-PLAN.md — The Log card speaks cm, seconds and "each side"; cm and seconds never become a load (JNT-03)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
+- [x] 11.1-03-PLAN.md — History, Progress, the Train preview and the export in the same units; no PR or e1RM from a step height (JNT-03)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+
+- [x] 11.1-04-PLAN.md — The after-session check (pain ×4, bowled) stored on the synced session (JNT-04)
+
+**Wave 5** *(blocked on Wave 4 completion)*
+
+- [x] 11.1-05-PLAN.md — The next-morning "back to normal?" Today card and its sync safety (JNT-04)
+
+**Wave 6** *(blocked on Wave 5 completion)*
+
+- [x] 11.1-06-PLAN.md — Never to failure, and the pain or not-back-to-normal pause on the next Joints day (JNT-05)
+
+**Wave 7** *(blocked on Wave 6 completion)*
+
+- [ ] 11.1-07-PLAN.md — Ship: pre-flight, Ian's push, live check, vault changelog, phone UAT (JNT-01..06)
 
 ### Phase 12: Sleep Card and Erase
 

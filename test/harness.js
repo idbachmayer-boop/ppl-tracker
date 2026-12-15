@@ -186,6 +186,14 @@ function loadApp(htmlPath, seed, opts){
     'waterVerdict','nextWaterDay','COOL_DAY_F','WET_CHANCE_PCT',
     /* Rain, mowing and watering where Ian looks back at his days (Phase 11, LAWN-03 and LAWN-05). */
     'rainByDate','RAIN_MARK_IN','RAIN_GLYPH','renderWeekReview',
+    /* The Joints day (Phase 11.1, JNT-01). */
+    'SPECIALIZED_OPTIONS','accClass','barClass',
+    /* Mobility and the bedtime stretches (Phase 11.1, JNT-06). */
+    'STRETCHES','MOBILITY','STRETCH_ITEMS',
+    /* What a Joints exercise's numbers mean (Phase 11.1, JNT-03): two literal maps and the range text. */
+    'EX_KIND','EX_SIDE','rangeText',
+    /* The program guide and the Joints day's guidance (Phase 11.1, JNT-05). guideOpen is a const Set. */
+    'GUIDE','JOINT_GUIDE_HTML','guideOpen',
   ];
   const api = vm.runInContext(`({
     ${names.map(n=>`${n}: (typeof ${n}!=='undefined' ? ${n} : undefined)`).join(',\n    ')},

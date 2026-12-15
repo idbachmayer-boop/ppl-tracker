@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-70FDmmB7pjZH0SLKU0JG51GWi86LCQE/O5wtdS1xNtw=' https://www.gstatic.com/firebasejs/10.14.1/ https://apis.google.com/js/api.js https://apis.google.com/_/scs/abc-static/; connect-src https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://api.open-meteo.com https://geocoding-api.open-meteo.com; frame-src https://ppl-tracker-a1d87.firebaseapp.com/__/auth/; img-src 'self' data:; style-src 'self' 'unsafe-inline'; manifest-src blob:; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-xMshLC8hzxPMxhHyom4gq+aQGDrJdmvEvKwFfTnm6xg=' https://www.gstatic.com/firebasejs/10.14.1/ https://apis.google.com/js/api.js https://apis.google.com/_/scs/abc-static/; connect-src https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://api.open-meteo.com https://geocoding-api.open-meteo.com; frame-src https://ppl-tracker-a1d87.firebaseapp.com/__/auth/; img-src 'self' data:; style-src 'self' 'unsafe-inline'; manifest-src blob:; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -393,9 +393,9 @@ const PROGRAM = {
     ex("Biceps","Peak curl",3,12,15,["Concentration curl","Preacher curl"]),
     ex("Rear delts","Rear delt",5,15,20,["Rear delt fly","Reverse pec deck","Face pull"]),
   ]},
-  /* 4-Day PPL's chosen 4th day — one of these 5, picked fresh each cycle (not fixed). Every
-     example string below already exists above for the identical movement; this is pure
-     recombination, no new exercise vocabulary. */
+  /* 4-Day PPL's chosen 4th day — one of these 6, picked fresh each cycle (not fixed). The first five
+     reuse example strings that already exist above for the identical movement. The Joints day, last,
+     brings its own exercise vocabulary. */
   "SPECIALIZED — CHEST & TRICEPS": { group:"push", slots:[
     ex("Chest","Horizontal push",3,5,8,["Barbell bench press","DB bench press","Weighted push-up"]),
     ex("Chest","Incline push",3,8,12,["Barbell incline press","DB incline press","Weighted decline push-up"]),
@@ -426,8 +426,22 @@ const PROGRAM = {
     ex("Hamstrings","Hamstring curl",3,12,15,["Machine hamstring curl","Nordic hamstring curl"]),
     ex("Calves","Calf raise",3,15,30,["Calf raise machine","Plate/stair raise"]),
   ]},
+  /* The Joints day: two easy sets per station, never to failure. Each slot also carries a short
+     `cue` shown on its card. The medicine-ball throw is the LAST slot on purpose: it is `optional`,
+     off on every new draft (the draft-only `_off`), and finishWorkout drops it while it trails off,
+     so an off throw leaves no trace anywhere. These spellings are final: they become registry ids
+     and override keys. */
+  "SPECIALIZED — JOINTS": { group:"joints", slots:[
+    Object.assign(ex("Knee","Step-down",2,6,10,["Step-down","Partial-range leg extension","Spanish squat (shallow)"],''), { cue:'3 s down' }),
+    Object.assign(ex("Low back","Hip extension",2,8,15,["45° back extension","Reverse hyper","Bird dog"],'',{"Bird dog":[6,10]}), { cue:'stop at a straight line' }),
+    Object.assign(ex("Trunk","Anti-rotation",2,8,12,["Pallof press","Band Pallof press","Half-kneeling band hold"],''), { cue:'2 s hold' }),
+    Object.assign(ex("Hip","Abduction",2,12,15,["Cable hip abduction","Hip abduction machine","Side-lying or banded abduction"],''), { cue:'2 s out, 2 s back' }),
+    Object.assign(ex("Shoulder","External rotation",2,10,15,["Cable external rotation","Side-lying dumbbell rotation","Band external rotation","Wall slide"],''), { cue:'very light · neutral wrist' }),
+    Object.assign(ex("Trunk","Side plank",2,20,45,["Side plank","Knees-bent side plank","Dead bug"],'',{"Dead bug":[6,10]}), { cue:'knees bent if needed' }),
+    Object.assign(ex("Power","Rotational throw",2,3,5,["Medicine-ball rotational throw","Cable rotation (fast, light)","Band rotation (fast)"],''), { cue:'fast · lightest ball', optional:true, offLabel:'Medicine-ball throw', offTitle:"Add the throw to today's workout" }),
+  ]},
 };
-const SEQUENCE = ["PUSH 1","LEGS 1","PULL 1","PUSH 2","LEGS 2","PULL 2"];
+const SEQUENCE =["PUSH 1","LEGS 1","PULL 1","PUSH 2","LEGS 2","PULL 2"];
 /* Which weekdays the Today tab offers a workout (getDay(): Sun=0). Purely a display filter — the
    rotation still runs off your last logged session, so a rest day never consumes a slot, and the
    Train tab can start any workout on any day. */
@@ -442,6 +456,7 @@ const SPECIALIZED_OPTIONS = [
   {name:"SPECIALIZED — SHOULDERS",       label:"Shoulders"},
   {name:"SPECIALIZED — BICEPS",          label:"Biceps"},
   {name:"SPECIALIZED — LEGS",            label:"Legs"},
+  {name:"SPECIALIZED — JOINTS", label:"Joints"},
 ];
 const isSpecializedWorkout = name => typeof name==='string' && name.indexOf('SPECIALIZED')===0;
 const activeSequence = () => DB.routineMode==='4day' ? SEQUENCE_4DAY : SEQUENCE;
@@ -492,6 +507,10 @@ const GUIDE = [
   { t:"Cardio", b:`<p>Aim for <strong>~150 min/week</strong> of easy, steady-state cardio (fast walking is the top pick) over 2+ sessions, at a pace where you could still hold a conversation. Keep it separate from lifting when you can. Your <strong>stair-stepper finisher</strong> counts toward this.</p>` },
   { t:"Optional add-ons", b:`<p>Not part of the core routine — add if you want:</p><ul><li><strong>Abs:</strong> 3 sets of 8–15 reps, 2–4×/week (machine/cable crunch, weighted sit-up).</li><li><strong>Forearms:</strong> wrist curls, grippers, or rice-bucket work — not right before a workout.</li></ul>` }
 ];
+/* The Joints day's effort and step-back guidance (D-04, D-08; UI-SPEC S3), copied from the approved spec.
+   One const, two readers: the Log screen's "How hard, and when to step back" accordion and the guide's
+   "The Joints day" entry. The app never steps anything back by itself; this is advice Ian reads. */
+const JOINT_GUIDE_HTML = `<p><strong>Effort:</strong> stop with about 4 reps left in week 1, then 2–3. Never to failure on this day.</p><ul><li><strong>Pain 0–2</strong>, clean reps, back to normal next morning: add a rep, or a few seconds.</li><li><strong>Pain 3–4</strong>, not getting worse: repeat the same dose.</li><li><strong>Pain 5 or more</strong>, rising, or still there next morning: lower the load, range, step or sets.</li><li><strong>Sharp or catching pain, new weakness, numbness:</strong> stop that exercise and get seen.</li></ul><p>Skip the throw before a Sunday bowl. Hard week: drop the throw, then go to 1 set. After about four clean weeks, a third set on the step-down and back extension is optional.</p><p>The pain numbers are a tracking convention, not a tested safety line. Change one thing at a time.</p>`;
 
 /* ───────────────────────── Storage ───────────────────────── */
 const KEY = "ppl_tracker_v1";
@@ -589,6 +608,15 @@ const EQUIP_DEFAULTS = {
   "weighted push-up":'bodyweight', "weighted decline push-up":'bodyweight', "dips":'bodyweight',
   "weighted sit-up":'bodyweight', "dead bug":'bodyweight', "plank":'bodyweight', "plate/stair raise":'bodyweight',
   "active hang":'bodyweight', "towel dead hang":'bodyweight',
+  /* The Joints day (Phase 11.1). Bands and floor moves read as bodyweight. */
+  "step-down":'bodyweight', "spanish squat (shallow)":'bodyweight', "45° back extension":'bodyweight',
+  "bird dog":'bodyweight', "band pallof press":'bodyweight', "half-kneeling band hold":'bodyweight',
+  "side-lying or banded abduction":'bodyweight', "band external rotation":'bodyweight', "wall slide":'bodyweight',
+  "side plank":'bodyweight', "knees-bent side plank":'bodyweight', "band rotation (fast)":'bodyweight',
+  "partial-range leg extension":'machine', "reverse hyper":'machine', "hip abduction machine":'machine',
+  "pallof press":'cable', "cable hip abduction":'cable', "cable external rotation":'cable',
+  "cable rotation (fast, light)":'cable',
+  "side-lying dumbbell rotation":'dumbbell', "medicine-ball rotational throw":'dumbbell',
 };
 /* The type a name defaults to. An own key of EQUIP_DEFAULTS wins first; then the name rules below, in
    this fixed order, first match wins (dumbbell before cable before machine before EZ, so a cable or
@@ -613,6 +641,26 @@ function equipKnown(name){
   const norm = s => String(s==null?'':s).trim().toLowerCase().replace(/\s+/g,' ');
   return Object.prototype.hasOwnProperty.call(EQUIP_DEFAULTS, norm(name));
 }
+/* What a Joints exercise's numbers mean (Phase 11.1, JNT-03). EX_KIND 'cm': the weight field holds a
+   step height. 'sec': reps holds a hold time and the weight stays blank. EX_SIDE 'leg' or 'side': the
+   station is logged each leg or each side. Keys are normalised names, as in EQUIP_DEFAULTS. Literals
+   only, read later by exKind and exSide at render time and never during boot. Neither is an
+   EQUIP_TYPES value, so neither can be edited in Settings or synced. */
+const EX_KIND = { "step-down":'cm', "side plank":'sec', "knees-bent side plank":'sec' };
+const EX_SIDE = {
+  "step-down":'leg',
+  "bird dog":'side', "pallof press":'side', "band pallof press":'side', "half-kneeling band hold":'side',
+  "cable hip abduction":'side', "side-lying or banded abduction":'side', "cable external rotation":'side',
+  "side-lying dumbbell rotation":'side', "band external rotation":'side', "side plank":'side',
+  "knees-bent side plank":'side', "dead bug":'side', "medicine-ball rotational throw":'side',
+  "cable rotation (fast, light)":'side', "band rotation (fast)":'side',
+};
+/* The after-session check's four areas (Phase 11.1, JNT-04), in the order every reader lists them.
+   JOINT_WORD is the lower-case word History, the next-morning banner and the export use; JOINT_INPUT
+   is the Log screen label. Literals only, read at render time and never during boot. */
+const JOINT_AREAS = ['knee','elbow','wrist','back'];
+const JOINT_WORD = { knee:'knee', elbow:'elbow', wrist:'wrist', back:'low back' };
+const JOINT_INPUT = { knee:'Knee', elbow:'Elbow', wrist:'Wrist', back:'Low back' };
 /* Ordered schema migrations. Each takes the data object up one version. Must be idempotent. */
 const MIGRATIONS = {
   1:d=>{ if(!d.hobbies) d.hobbies=DEFAULT_HOBBIES.slice(); if(!d.hobbyLog) d.hobbyLog=[]; if(!('lawn' in d)) d.lawn=null; if(!('wx' in d)) d.wx=null; return d; },
@@ -883,9 +931,16 @@ function softRestore(arr, pred){
 }
 /* Age out heavy payloads on long-dead rows but ALWAYS keep the stub (dropping it would let a stale
    device resurrect the row). Called from save(); cheap, and bounded by the number of dead rows. */
+/* The next-morning answer is the one part of jointCheck a stub keeps: the merge carries it onto every
+   copy of the row, so dropping it here would only have the next merge put it back (CR-01). */
 function pruneDeleted(){
   const cutoff = Date.now() - DELETE_PAYLOAD_KEEP_MS;
-  (DB.sessions||[]).forEach(s=>{ if(s.deletedAt && s.deletedAt<cutoff && s.entries && s.entries.length){ s.entries=[]; s.stairs=null; s.extras={}; s.note=''; } });
+  const extra = jc => !jc || typeof jc !== 'object' || Array.isArray(jc) || Object.keys(jc).some(k=> k !== 'morning' && k !== 'morningAt');
+  (DB.sessions||[]).forEach(s=>{ if(s.deletedAt && s.deletedAt<cutoff && ((s.entries && s.entries.length) || ('jointCheck' in s && extra(s.jointCheck)))){
+    const ans = morningAnswerOf(s);
+    s.entries=[]; s.stairs=null; s.extras={}; s.note=''; delete s.jointCheck;
+    if(ans){ s.jointCheck = { morning: ans.v }; if(ans.at > 0) s.jointCheck.morningAt = ans.at; }
+  } });
 }
 
 /* ── Local snapshot ring — the undo buffer that was missing when a bad sync wiped 4 days of data.
@@ -960,8 +1015,8 @@ const fmtDate = iso => { const [y,m,d]=iso.split('-'); return new Date(y,m-1,d).
 /* Whole days from today to an ISO date (midnight-to-midnight). Negative once past → null. */
 const WEDDING_DATE = '2026-08-21';
 function daysUntil(iso){ const [y,m,d]=iso.split('-').map(Number); const target=new Date(y,m-1,d); target.setHours(0,0,0,0); const now=new Date(); now.setHours(0,0,0,0); const diff=Math.round((target-now)/86400000); return diff<0 ? null : diff; }
-const accClass = g => g==='push'?'acc-push':g==='legs'?'acc-legs':'acc-pull';
-const barClass = g => g==='push'?'acc-bar-push':g==='legs'?'acc-bar-legs':'acc-bar-pull';
+const accClass = g => g==='push'?'acc-push':g==='legs'?'acc-legs':g==='joints'?'acc-cardio':'acc-pull';
+const barClass = g => g==='push'?'acc-bar-push':g==='legs'?'acc-bar-legs':g==='joints'?'acc-bar-cardio':'acc-bar-pull';
 const rangeText = s => s.lo===s.hi ? `${s.lo}${s.note==='each leg'?'/leg':''}` : `${s.lo}–${s.hi}`;
 /* Per-exercise rep-range override (e.g. Deficit sumo squat → 12–15). Falls back to the slot's range. */
 function effRange(slot, name){ const o = slot.overrides && slot.overrides[name]; return o ? {lo:o[0],hi:o[1],note:slot.note} : {lo:slot.lo,hi:slot.hi,note:slot.note}; }
@@ -999,6 +1054,39 @@ function lastSessionOf(workout){
   for(let i=ls.length-1;i>=0;i--) if(ls[i].workout===workout && !ls[i].skipped) return ls[i];
   return null;
 }
+/* The D-08 gate (JNT-05): what the last Joints day's check says about this one. Null unless `workout` is
+   an own PROGRAM key of the Joints group and an earlier live, non-skipped session of it exists, leaving
+   out the session whose id is skipId (the one being edited). The answer reads only that stored session,
+   through cleanJointCheck, never the in-progress workout: pain typed today pauses nothing until the next
+   Joints day. `paused` withholds the ⬆ flags and the raised prefill; it never lowers anything. */
+function jointGate(workout, skipId){
+  if(typeof workout !== 'string' || !Object.prototype.hasOwnProperty.call(PROGRAM, workout) || PROGRAM[workout].group !== 'joints') return null;
+  const ls = liveSessions();
+  for(let i=ls.length-1;i>=0;i--){
+    const s = ls[i];
+    if(!s || s.workout !== workout || s.skipped || (skipId && s.id === skipId)) continue;
+    const jc = cleanJointCheck(s.jointCheck, true);
+    const areas = JOINT_AREAS.filter(a=> a in jc && jc[a] >= 3).map(a=> ({ area:a, v:jc[a] }));
+    const max = Math.max(0, ...JOINT_AREAS.filter(a=> a in jc).map(a=> jc[a]));
+    const morningFalse = jc.morning === false;
+    return { max, areas, morningFalse, paused: max >= 3 || morningFalse, date: s.date };
+  }
+  return null;
+}
+/* The S3 banner over the Joints Log screen: empty unless the gate holds. Every value is a whole number
+   from cleanJointCheck and every word from JOINT_WORD, and each still goes through esc(). */
+function jointBannerHTML(gate){
+  if(!gate || !gate.paused) return '';
+  const areas = gate.areas.map(x=> `${esc(JOINT_WORD[x.area])} ${esc(x.v)}`).join(', ');
+  const lower = ' <strong>⬆ Add weight is paused today.</strong> Lower the load, range, step or sets for whatever hurt.';
+  /* A "Not yet" morning alone pauses (Ian, 2026-12-13); pain 5 or more, or 3–4 that was still there next
+     morning, steps back; pain 3–4 with a good or unanswered morning repeats the dose. */
+  const text = gate.max < 3 ? 'Last Joints day: not back to normal the next morning. <strong>⬆ Add weight is paused today.</strong> Lower the load, range, step or sets for whatever hurt.'
+    : (gate.max >= 5 || gate.morningFalse)
+      ? `Last Joints day: pain ${gate.max >= 5 ? '5 or more' : '3–4'} (${areas})${gate.morningFalse ? ', and not back to normal the next morning' : ''}.` + lower
+      : `Last Joints day: pain 3–4 (${areas}). <strong>⬆ Add weight is paused today</strong> — repeat the same dose.`;
+  return `<div class="coach" style="background:var(--warm-bg);border:1px solid var(--warm-bd)">${ph('warning','lead')}${text}</div>`;
+}
 /* Most recent REAL performance of a given slot (ignores skipped days and skipped sets).
    This is the number you have to beat — a skip never resets your baseline.
    Pass exName to additionally require the same exercise: everything that compares you against
@@ -1026,7 +1114,7 @@ function lastAnywhere(exName){
     const s=ls[i];
     if(s.skipped) continue;
     const hits = sessionExercises(s).filter(e=> exKey(e)===exKey(exName) && !e.deload && Array.isArray(e.sets) && e.sets.some(x=>!x.skipped && x.r!==''));
-    if(hits.length) return {entry:hits[hits.length-1], date:s.date, workout:s.workout};
+    if(hits.length){ const e = hits[hits.length-1]; return {entry:e, date:s.date, workout:s.workout, kindWorkout:entryWorkout(s, e)}; }
   }
   return null;
 }
@@ -1116,6 +1204,42 @@ function fmtClock(ms){ return new Date(ms).toLocaleTimeString('en-US',{hour:'num
    anything), so every HTML sink wraps the result in esc(). Not escaped here, because the Markdown
    exporter and setStatus's title escape it themselves and would escape it twice. */
 function fmtSet(w,r){ if(w===''||w==null) return `${r}`; return `${(+w===0?'BW':w)}×${r}`; }
+/* One lookup in EX_KIND or EX_SIDE by exercise identity (JNT-03): every alias of the live registry row
+   first, so a renamed or merged step-down keeps cm, then the normalised name. Own keys only, so null, a
+   number or a name such as 'constructor' reads as ''. Called at render and save time only. */
+function exAttr(map, x){
+  const row = exRow(exKey(x));
+  const names = row && Array.isArray(row.aliases) ? row.aliases.slice() : [];
+  names.push(normEx(typeof x === 'string' ? x : (x && typeof x === 'object' ? x.name : '')));
+  for(let i = 0; i < names.length; i++){
+    if(typeof names[i] === 'string' && Object.prototype.hasOwnProperty.call(map, names[i])) return map[names[i]];
+  }
+  return '';
+}
+/* True only for an own PROGRAM key of the Joints group: the one context the kinds and sides apply in. */
+function isJointsWorkout(workout){
+  return typeof workout === 'string' && Object.prototype.hasOwnProperty.call(PROGRAM, workout) && !!PROGRAM[workout] && PROGRAM[workout].group === 'joints';
+}
+/* 'cm', 'sec' or '' for a name, an entry or an exercise key, and always '' outside a Joints-day slot
+   (11.1-REVIEW WR-01). `workout` is the workout whose slot the entry fills: an abs accessory or any other
+   extra passes none, so a "Side plank" logged there keeps the weight Ian typed in History, Progress, PRs
+   and the export. */
+function exKind(x, workout){ return isJointsWorkout(workout) ? exAttr(EX_KIND, x) : ''; }
+/* 'leg', 'side' or '', and always '' off the Joints day: the abs Dead bug keeps plain reps. */
+function exSide(x, workout){ return isJointsWorkout(workout) ? exAttr(EX_SIDE, x) : ''; }
+/* The workout an entry of a stored session is kinded under: the session's own workout for one of its
+   main entries, '' for an extra (WR-01). */
+function entryWorkout(s, e){ return s && Array.isArray(s.entries) && s.entries.indexOf(e) >= 0 ? s.workout : ''; }
+function sideLabel(side){ return side === 'leg' ? 'each leg' : side === 'side' ? 'each side' : ''; }
+/* A set formatted for its exercise in its context: a step height '8 cm×10' or a hold '30 s' on a
+   Joints-day slot, anything else as the plain formatter above writes it. Plain text under the same
+   contract: every HTML sink escapes it. */
+function fmtSetFor(x, w, r, workout){
+  const kind = exKind(x, workout);
+  if(kind === 'sec') return `${r} s`;
+  if(kind === 'cm' && w !== '' && w != null) return `${w} cm×${r}`;
+  return fmtSet(w, r);
+}
 function fmtMS(total){ total=+total||0; const m=Math.floor(total/60), s=total%60; return `${m}:${String(s).padStart(2,'0')}`; }
 /* Estimated 1-rep max (Epley). BW(0) or blank → 0 (excluded from strength charts). */
 function e1rm(w,r){ w=+w; r=+r; if(!w||!r) return 0; return w*(1+r/30); }
@@ -1203,7 +1327,12 @@ function cardTopWeight(sets){
 }
 /* The card's equipment tag (D-05): "dumbbell · +2.5", "barbell · +5", or "bodyweight" with no step.
    Built only from EQUIP_LABEL and the numeric step, so a hostile stored type reads as the guess. */
-function equipTagText(name, w){
+function equipTagText(name, w, workout){
+  /* A step height or a hold time has no equipment step (JNT-03). updPlates rewrites this tag on every
+     weight keystroke, so the kind is decided here, never only at render. */
+  const tagKind = exKind(name, workout);
+  if(tagKind === 'cm') return 'step height · cm';
+  if(tagKind === 'sec') return 'timed hold · seconds';
   const t = equipOf(name), s = weightStep(name, w);
   return s == null ? EQUIP_LABEL[t] : EQUIP_LABEL[t] + ' · +' + s;
 }
@@ -1225,7 +1354,7 @@ function equipPickerHTML(id, name){
 function updPlates(i){
   const entry = DB.draft.entries[i];   // the entry, not its name: the type follows its exId (WR-05)
   const tag = document.getElementById(`equip-tag-${i}`);
-  if(tag) tag.textContent = equipTagText(entry, cardTopWeight(entry.sets));
+  if(tag) tag.textContent = equipTagText(entry, cardTopWeight(entry.sets), DB.draft.workout);
   const el=document.getElementById(`plates-${i}`); if(!el) return;
   const bar=barWeight(entry); if(bar==null){ el.innerHTML=''; return; }
   const ws=entry.sets.filter(s=>!s.skipped && s.w!=='' && +s.w>0).map(s=>+s.w);
@@ -1338,12 +1467,19 @@ function addWeightInfo(workout, slotIndex, name, who){
   /* The next weight the exercise can load, not lastW + step: an off-ladder 62 lb dumbbell goes to 65,
      never 67 (D-17). On the ladder this is exactly one step, as before (WR-04). */
   const floor = loadFloor(eq, v.lastW);
-  return { allTop:v.allTop, lastW:v.lastW, newW: step == null ? null : floor + ladderStep(eq, floor), hasLoad:v.hasLoad };
+  /* A step height or a hold time is never a load (JNT-03): no next number, whatever type Settings gives
+     the exercise, so the prefill keeps the last height and the card names the Joints progression. */
+  const noLoadKind = exKind(eq, workout) !== '';
+  return { allTop:v.allTop, lastW:v.lastW, newW: (noLoadKind || step == null) ? null : floor + ladderStep(eq, floor), hasLoad:v.hasLoad };
 }
-/* Per-set "beat last time" badge: ✓ beat, = tied, '' under (compared at the matched weight). */
-function badgeState(st, t){
+/* Per-set "beat last time" badge: ✓ beat, = tied, '' under (compared at the matched weight). A hold in
+   seconds (`kind` 'sec') compares the seconds alone: its `w` is hidden on the card, and a slot switched to
+   Side plank can keep the weight from the exercise before, which must never read as beating last time
+   (11.1-REVIEW WR-04). */
+function badgeState(st, t, kind){
   if(!t || st.r==='') return ['',''];
-  const cw=st.w===''?0:+st.w, tw=t.w===''?0:+t.w, cr=+st.r, tr=+t.r;
+  const sec = kind === 'sec';
+  const cw=sec||st.w===''?0:+st.w, tw=sec||t.w===''?0:+t.w, cr=+st.r, tr=+t.r;
   if(cw>tw || (cw===tw && cr>tr)) return ['✓','beat'];
   if(cw===tw && cr===tr) return ['=','tie'];
   return ['',''];
@@ -1352,11 +1488,13 @@ function badgeState(st, t){
    the ✓/= badge and rep hint go quiet rather than comparing you against a different lift. */
 function targetSet(i,k){ const ref=lastRealEntry(DB.draft.workout,i,DB.draft.entries[i].name); if(!ref) return null; return ref.entry.sets.filter(x=>!x.skipped && x.r!=='')[k]||null; }
 /* Rep aim shown as the input placeholder: fresh weight (moved up) → range bottom; last set was at the
-   top → match with "=" (don't blow past the cap); otherwise beat last with "≥". */
+   top → match with "=" (don't blow past the cap); otherwise beat last with "≥". A hold in seconds has no
+   weight to move up, whatever hidden `w` its set keeps from a switched slot (WR-04). */
 function repHint(i,k){
   const entry=DB.draft.entries[i], rng=effRange(PROGRAM[DB.draft.workout].slots[i], entry.name), tgt=targetSet(i,k);
   if(!tgt) return '≥'+rng.lo;
-  const curW=entry.sets[k].w===''?null:+entry.sets[k].w, lastW=tgt.w===''?0:+tgt.w;
+  const sec = exKind(entry, DB.draft.workout) === 'sec';
+  const curW=sec||entry.sets[k].w===''?null:+entry.sets[k].w, lastW=sec||tgt.w===''?0:+tgt.w;
   if(curW!=null && curW>lastW) return '≥'+rng.lo;   // moved up in weight → restart at the bottom of the range
   const last=+tgt.r;
   if(last>=rng.hi) return '='+rng.hi;               // last set was at the top → match it, don't exceed the cap
@@ -1374,13 +1512,13 @@ function setStatus(i,k){
   const range = r>rng.hi ? 'over' : r<rng.lo ? 'under' : '';
   const rangeNote = range==='over' ? ` (over the ${rng.lo}–${rng.hi} target)`
                   : range==='under' ? ` (still under the ${rng.lo}${rng.hi!==rng.lo?'–'+rng.hi:''} target)` : '';
-  const tgt=targetSet(i,k), [glyph,cls]=badgeState(st, tgt);
+  const tgt=targetSet(i,k), [glyph,cls]=badgeState(st, tgt, exKind(DB.draft.entries[i], DB.draft.workout));
   if(glyph){
-    const was = tgt ? fmtSet(tgt.w, tgt.r) : '';
+    const was = tgt ? fmtSetFor(DB.draft.entries[i], tgt.w, tgt.r, DB.draft.workout) : '';
     return [glyph, range || cls, (cls==='beat'?'Beat last time':'Matched last time') + (was?` (${was})`:'') + rangeNote];
   }
   if(range==='over') return ['↑','over','Over the target rep range'];
-  if(range==='under') return ['↓','under','Under the target rep range'+(tgt?` — last time ${fmtSet(tgt.w,tgt.r)}`:'')];
+  if(range==='under') return ['↓','under','Under the target rep range'+(tgt?` — last time ${fmtSetFor(DB.draft.entries[i], tgt.w, tgt.r, DB.draft.workout)}`:'')];
   return ['','',''];
 }
 function updTargetBadge(i,k){
@@ -1451,6 +1589,17 @@ function deloadExercise(i){
   saveLocal(); render();
 }
 function undeloadExercise(i){ DB.draft.entries[i].deload=false; saveLocal(); render(); }
+/* Add it on an optional slot that is off (the Joints throw): the slot becomes a full card for this draft
+   only. A draft edit, so saveLocal, never save. */
+function addOptionalSlot(i){
+  const d = DB.draft;
+  if(!d || !Number.isInteger(i) || !Array.isArray(d.entries) || !PROGRAM[d.workout]) return;
+  const e = d.entries[i], sl = PROGRAM[d.workout].slots[i];
+  if(!e || typeof e !== 'object' || !sl || sl.optional !== true) return;
+  delete e._off;
+  if(!Array.isArray(e.sets) || e.sets.length === 0) e.sets = Array.from({length:sl.sets},()=>({w:'',r:'',skipped:false,reason:''}));
+  saveLocal(); render();
+}
 /* Strength is tracked PER EXERCISE (not pooled by muscle) so the trend reflects one
    movement — "DB bench" rising — instead of jumping between bench/incline/fly. */
 /* All logged exercises in a session = main entries + abs/forearms accessories. */
@@ -1579,13 +1728,14 @@ function exSuggest(name){
 }
 function exercisesWithData(){
   const set=new Set();
-  liveSessions().forEach(s=>{ if(s.skipped) return; sessionExercises(s).forEach(e=>{ if(e.sets.some(x=>!x.skipped && e1rm(x.w,x.r)>0)) set.add(exKey(e)); }); });
+  /* A step height or a hold time is never a load, so cm and seconds exercises chart as reps instead (JNT-03). */
+  liveSessions().forEach(s=>{ if(s.skipped) return; sessionExercises(s).forEach(e=>{ if(exKind(e, entryWorkout(s, e)) !== '') return; if(e.sets.some(x=>!x.skipped && e1rm(x.w,x.r)>0)) set.add(exKey(e)); }); });
   return [...set].sort((a,b)=>exLabel(a).localeCompare(exLabel(b)));
 }
 function exerciseSeries(key){
   const out=[];
   liveSessions().forEach(s=>{ if(s.skipped) return; let best=0;
-    sessionExercises(s).forEach(e=>{ if(exKey(e)!==key) return; e.sets.forEach(x=>{ if(!x.skipped){ const v=e1rm(x.w,x.r); if(v>best) best=v; } }); });
+    sessionExercises(s).forEach(e=>{ if(exKey(e)!==key || exKind(e, entryWorkout(s, e)) !== '') return; e.sets.forEach(x=>{ if(!x.skipped){ const v=e1rm(x.w,x.r); if(v>best) best=v; } }); });
     if(best>0) out.push({date:s.date, value:best}); });
   return out;
 }
@@ -1614,6 +1764,7 @@ const prEligible = (rng, x) => !rng || (+x.r >= rng.lo && +x.r <= rng.hi);
 function exercisePRs(){
   const map={};
   liveSessions().forEach(s=>{ if(s.skipped) return; const rngs=sessionRanges(s); sessionExercises(s).forEach(e=>{
+    if(exKind(e, entryWorkout(s, e)) !== '') return;   // a step height or a hold time is never a load (JNT-03)
     const rng=rngs.get(e);
     const key = exKey(e);
     e.sets.forEach(x=>{ if(x.skipped || x.r==='' || !prEligible(rng,x)) return; const v=setLoad(x); if(v>0 && (!map[key] || v>map[key].v)) map[key]={v, w:x.w, r:x.r, date:s.date}; }); }); });
@@ -1629,6 +1780,7 @@ function prSetIndex(){
   liveSessions().forEach(s=>{ if(s.skipped) return;
     const marks=new Set(), rngs=sessionRanges(s);
     sessionExercises(s).forEach(e=>{
+      if(exKind(e, entryWorkout(s, e)) !== '') return;   // the same exercise-level skip as exercisePRs, so the two never disagree
       let topV=0, topK=-1; const rng=rngs.get(e);
       e.sets.forEach((x,k)=>{
         if(x.skipped || x.r==='' || !prEligible(rng,x)) return;   // same gate as exercisePRs — these two must never disagree
@@ -1647,12 +1799,22 @@ function prSetIndex(){
     sessionHasPR:s=> bySession.has(s),
   };
 }
-/* Bodyweight exercises (weight-0 sets with reps) that aren't tracked as loaded lifts. */
+/* Bodyweight exercises (weight-0 sets with reps) that aren't tracked as loaded lifts, and every cm or
+   seconds exercise with a worked set, whatever its w: a step height is above 0, and a side plank can
+   carry a hidden weight from the exercise it was switched from (JNT-03). bwSeries sums r, which is
+   seconds on a side plank. */
 function bwExercisesWithData(){
   const loaded=new Set(exercisesWithData()), set=new Set();
   liveSessions().forEach(s=>{ if(s.skipped) return; sessionExercises(s).forEach(e=>{ if(loaded.has(exKey(e))) return;
-    if(e.sets.some(x=>!x.skipped && x.r!=='' && (x.w===''||+x.w===0))) set.add(exKey(e)); }); });
+    const kinded = exKind(e, entryWorkout(s, e)) !== '';
+    if(e.sets.some(x=>!x.skipped && x.r!=='' && (kinded || x.w===''||+x.w===0))) set.add(exKey(e)); }); });
   return [...set].sort((a,b)=>exLabel(a).localeCompare(exLabel(b)));
+}
+/* The exercises whose reps-list view reads seconds: any held on a Joints-day slot (WR-01). */
+function secondsKeys(){
+  const set = new Set();
+  liveSessions().forEach(s=>{ if(s.skipped || !Array.isArray(s.entries)) return; s.entries.forEach(e=>{ if(e && exKind(e, s.workout) === 'sec') set.add(exKey(e)); }); });
+  return set;
 }
 function bwSeries(key){
   const out=[];
@@ -1986,6 +2148,15 @@ function viewToday(){
     : [cWeighIn, cWeather, cLawn, cWorkout, cTodo, cMobility, cDo, cCardio, cJournal];
   else if(part==='afternoon') order=[cWorkout, cTodo, cDo, cMobility, cLawn, cCardio, cWeather, cWeighIn, cJournal];
   else order=[cJournal, cTodo, cMobility, cWeek, cLawn, cDo, cCardio, cWorkout, cWeighIn];
+  /* S7: the day after a Joints session. Unanswered, it follows the weigh-in while the weigh-in leads the
+     morning and comes first otherwise; answered, it drops to the end, done and out of the way. */
+  const jms = jointMorningSession();
+  if(jms){
+    const cJointCheck = jointMorningCardHTML(jms);
+    if(typeof cleanJointCheck(jms.jointCheck, true).morning === 'boolean') order.push(cJointCheck);
+    else if(part==='morning' && !weighedIn) order.splice(1, 0, cJointCheck);
+    else order.unshift(cJointCheck);
+  }
 
   /* Glance line — the day's answer at a glance: what routine, will it rain, what's still open.
      The workout segment follows the card: silent on a rest day rather than announcing a session
@@ -2017,14 +2188,17 @@ function previewRows(name){
     const exName = ref ? ref.entry.name : s.examples[0];
     const rng = effRange(s, exName);
     const real = ref ? ref.entry.sets.filter(x=>!x.skipped && x.r!=='') : [];
-    const lastStr = real.length ? real.map(x=>fmtSet(x.w,x.r)).join(', ') : '';
+    const lastStr = real.length ? real.map(x=>fmtSetFor(ref ? ref.entry : exName, x.w, x.r, name)).join(', ') : '';
+    /* The Joints units (JNT-01, JNT-03): a hold reads ' s', a per-side station '/leg' or '/side', and the
+       optional throw says it starts off. exSide is '' on every other day, so they read as before. */
+    const kind = exKind(exName, name), side = exSide(exName, name);
     return `<div style="padding:8px 0;border-top:1px solid var(--border-3)">
       <div class="row" style="gap:10px;align-items:flex-start">
         <div style="min-width:0">
           <div style="font-weight:600;font-size:13px">${esc(exName)}</div>
-          <div class="muted" style="font-size:11px;margin-top:2px">${esc(s.muscle)} · ${esc(s.movement)}${s.note?' · '+esc(s.note):''}</div>
+          <div class="muted" style="font-size:11px;margin-top:2px">${esc(s.muscle)} · ${esc(s.movement)}${s.note?' · '+esc(s.note):''}${side?' · '+sideLabel(side):''}${s.optional?' · optional, off by default':''}</div>
         </div>
-        <span class="muted" style="white-space:nowrap;font-size:12px">${s.sets}×${rng.lo}${rng.hi!==rng.lo?'–'+rng.hi:''}</span>
+        <span class="muted" style="white-space:nowrap;font-size:12px">${s.sets}×${rng.lo}${rng.hi!==rng.lo?'–'+rng.hi:''}${kind==='sec'?' s':''}${side==='leg'?'/leg':side==='side'?'/side':''}</span>
       </div>
       ${lastStr?`<div class="muted" style="font-size:11px;margin-top:3px">Last: ${esc(lastStr)}${ref?' · '+fmtDate(ref.date):''}</div>`:''}
     </div>`;
@@ -2038,7 +2212,7 @@ function viewPicker(){
       <div class="row">
         <button class="tap" style="cursor:pointer;min-width:0;width:auto;flex:1 1 auto" data-action="togglePreview" data-name="${esc(name)}">
           <span class="pill ${accClass(PROGRAM[name].group)}">${label}</span>
-          <span class="muted" style="display:block;margin-top:6px">${PROGRAM[name].slots.length} exercises${ls?' · last '+fmtDate(ls.date):''} ${ph(open?'caret-up':'caret-down')}</span>
+          <span class="muted" style="display:block;margin-top:6px">${PROGRAM[name].slots.filter(s=> !s.optional).length} exercises${ls?' · last '+fmtDate(ls.date):''} ${ph(open?'caret-up':'caret-down')}</span>
         </button>
         <div style="display:flex;gap:6px">
           <button class="btn btn-sm btn-ghost" data-action="skipDay" data-name="${esc(skipName)}">Skip</button>
@@ -2058,7 +2232,10 @@ function viewPicker(){
     ).join('')}
     <p class="muted" style="font-size:12px">Tip: avoid Back the week it lands right after a Pull day — little recovery.</p>` : '';
   const nxtLabel = nxt==='SPECIALIZED' ? 'Specialized (choose your focus)' : nxt;
-  const guideDisplay = GUIDE.map((s,i)=> i===0 && is4Day ? {t:s.t, b:`<p><strong>Push / Pull / Legs</strong>, 4 days a week — 3 fixed days plus a <strong>4th specialized day</strong> you pick fresh each time (Chest & Triceps, Back, Shoulders, Biceps, or Legs) based on what's lagging. Recommended order: <strong>Push → Legs → Pull → Specialized</strong> (gives the upper body more recovery — avoid picking Back the week it lands right after Pull).</p><p>The 3 fixed days still run on a <strong>2-week cycle</strong> — week 1 uses version 1, week 2 uses version 2. The app rotates you through this automatically and suggests your next session.</p>`} : s);
+  const guideDisplay = GUIDE.map((s,i)=> i===0 && is4Day ? {t:s.t, b:`<p><strong>Push / Pull / Legs</strong>, 4 days a week — 3 fixed days plus a <strong>4th specialized day</strong> you pick fresh each time (Chest & Triceps, Back, Shoulders, Biceps, Legs, or Joints) based on what's lagging, or Joints for knee, back and shoulder resilience. Recommended order: <strong>Push → Legs → Pull → Specialized</strong> (gives the upper body more recovery — avoid picking Back the week it lands right after Pull).</p><p>The 3 fixed days still run on a <strong>2-week cycle</strong> — week 1 uses version 1, week 2 uses version 2. The app rotates you through this automatically and suggests your next session.</p>`}
+    : i===1 && is4Day ? {t:s.t, b: s.b + `<p>The Joints day is the exception: never to failure there. See <strong>The Joints day</strong> below.</p>`} : s);
+  /* The Joints day is a 4-day option only, so its guide entry is too (D-04; UI-SPEC S2). */
+  if(is4Day) guideDisplay.splice(guideDisplay.findIndex(s=> s.t==='How to progress')+1, 0, { t:'The Joints day', b:'<p>About 40–45 minutes with the finisher. One station at a time: all sets of an exercise before moving on.</p>' + JOINT_GUIDE_HTML });
   return `<h1>Pick a workout</h1><p class="subtitle">Suggested next: <strong>${nxtLabel}</strong></p>
     <div style="margin-top:16px">${cards}</div>
     ${specializedSection}
@@ -2075,6 +2252,9 @@ function startWorkout(name){
   }
   if(!DB.draft || DB.draft.workout!==name){
     collapsedEx.clear(); openExHist = -1; logReturn = null;
+    /* The D-08 gate the Log screen shows (JNT-05): while it holds, no slot prefills its raised weight, so the
+       banner and the inputs agree. A paused slot keeps its last weight, exactly as a slot below the top does. */
+    const gate = jointGate(name, null), paused = !!(gate && gate.paused);
     DB.draft = { workout:name, date:todayISO(), startedAt:Date.now(),
       entries: PROGRAM[name].slots.map((s,i)=>{
         const ref = lastRealEntry(name,i);
@@ -2085,9 +2265,11 @@ function startWorkout(name){
         const real = ref? ref.entry.sets.filter(x=>!x.skipped && x.r!=='') : [];
         e.sets = Array.from({length:s.sets},(_,k)=>{
           let w='';
-          if(aw) w = (aw.allTop && aw.hasLoad && aw.newW != null) ? String(aw.newW) : (real[k]? real[k].w : (real.length? real[real.length-1].w : ''));
+          if(aw) w = (!paused && aw.allTop && aw.hasLoad && aw.newW != null) ? String(aw.newW) : (real[k]? real[k].w : (real.length? real[real.length-1].w : ''));
           return { w, r:'', skipped:false, reason:'' };
         });
+        /* An optional slot (the Joints throw) starts off on every new draft, whatever last week did. */
+        if(s.optional === true) e._off = true;
         return e;
       }),
       stairs: { level:'', seconds:'', skipped:false, reason:'' },
@@ -2110,7 +2292,7 @@ function startBackdate(name){
   if(DB.draft && !confirm(`You have an unfinished ${DB.draft.workout}. Discard it?`)) return;
   collapsedEx.clear(); openExHist = -1; logReturn = null;
   DB.draft = { workout:name, date:todayISO(), historical:true, startedAt:null, durationMin:'',
-    entries: PROGRAM[name].slots.map((s,i)=>{ const ref=lastRealEntry(name,i); return { name: ref?ref.entry.name:s.examples[0], note:'', sets: Array.from({length:s.sets},()=>({w:'',r:'',skipped:false,reason:''})) }; }),
+    entries: PROGRAM[name].slots.map((s,i)=>{ const ref=lastRealEntry(name,i); return Object.assign({ name: ref?ref.entry.name:s.examples[0], note:'', sets: Array.from({length:s.sets},()=>({w:'',r:'',skipped:false,reason:''})) }, s.optional === true ? { _off:true } : {}); }),
     stairs:{ level:'', seconds:'', skipped:false, reason:'' }, extras: blankExtras(name), sessionNote:'' };
   const ls=lastRealStairs(); if(ls){ DB.draft.stairs.seconds=String((+ls.st.seconds)+15); DB.draft.stairs.level=String(ls.st.level||''); }
   showBackdate=false; saveLocal();
@@ -2121,14 +2303,24 @@ function startBackdate(name){
 function viewActive(){
   const name = DB.draft.workout, g = PROGRAM[name].group;
   const slots = PROGRAM[name].slots;
-  const cards = slots.map((s,i)=>{
+  /* The D-08 gate reads the previous Joints day, never this draft, and leaves out the session being
+     edited. While it holds, no slot shows a ⬆ flag and the banner above the Warm-up says why. */
+  const gate = g === 'joints' ? jointGate(name, DB.draft.editRef) : null;
+  const paused = !!(gate && gate.paused);
+  const cardList = slots.map((s,i)=>{
     const entry = DB.draft.entries[i];
+    /* An optional slot that is off (the Joints throw, `_off` on its draft entry) is one quiet line with
+       Add it (UI-SPEC S5). Only Ian's own tap in this draft turns it on; nothing remembers last week. */
+    if(entry && s.optional === true && entry._off === true) return `<div class="ex-card"><div class="ex-accent ${barClass(g)}"></div><div class="ex-body"><div class="skip-note" style="margin:0"><span>${ph('pause','lead')}<strong>${esc(s.offLabel || entry.name)}</strong> · off by default</span><button data-action="addOptionalSlot" data-i="${esc(i)}" title="${esc(s.offTitle || '')}">Add it</button></div></div></div>`;
     /* A skipped exercise is one quiet line with Undo (D-11). It is checked before the collapsed branch
        and ignores collapsedEx without clearing it, so Undo brings the card back as it was. */
-    if(entry && entry.skipped === true) return `<div class="ex-card"><div class="ex-accent ${barClass(g)}"></div><div class="ex-body"><div class="skip-note" style="margin:0"><span>${ph('skip-forward','lead')}<strong>${esc(entry.name)}</strong> · ${skipTailHTML(entry)}</span><button data-action="unskipExercise" data-i="${esc(i)}">Undo</button></div></div></div>`;
+    if(entry && entry.skipped === true) return `<div class="ex-card"><div class="ex-accent ${barClass(g)}"></div><div class="ex-body"><div class="skip-note" style="margin:0"><span>${ph('skip-forward','lead')}<strong>${esc(entry.name)}</strong> · ${skipTailHTML(entry, null, name)}</span><button data-action="unskipExercise" data-i="${esc(i)}">Undo</button></div></div></div>`;
+    /* What this exercise's numbers mean (JNT-03): a step height in cm, a hold in seconds, or a load; and
+       whether it is logged each leg or each side. Both follow the selected exercise, not the slot. */
+    const kind = exKind(entry, name), side = exSide(entry, name), sideTxt = sideLabel(side);
     if(collapsedEx.has(i)){ // collapsed to a one-line summary to cut scrolling
       const done = entry.sets.filter(x=>!x.skipped && x.r!=='');
-      const summary = done.length ? done.map(x=>fmtSet(x.w,x.r)).join(', ') : 'no sets yet';
+      const summary = done.length ? done.map(x=>fmtSetFor(entry, x.w, x.r, name)).join(', ') : 'no sets yet';
       return `<div class="ex-card"><div class="ex-accent ${barClass(g)}"></div>
         <button class="ex-body tap" style="padding:11px 14px;cursor:pointer" data-action="toggleExCollapse" data-i="${esc(i)}">
           <span class="row"><span style="display:block;min-width:0"><span style="font-weight:700;font-size:14px">${esc(entry.name)}</span> <span class="muted" style="font-size:12px">${done.length?'✓ ':''}${esc(summary)}</span></span><span class="muted" style="white-space:nowrap">▾ expand</span></span>
@@ -2144,20 +2336,29 @@ function viewActive(){
     const real = ref ? ref.entry.sets.filter(x=>!x.skipped && x.r!=='') : [];
     let lastLine = `<span class="muted">No previous data — set your baseline.</span>`, flag='', noteHint='';
     if(ref){
-      lastLine = `Last time (${fmtDate(ref.date)}): <strong>${esc(real.map(x=> fmtSet(x.w,x.r)).join(',  '))||'—'}</strong>`;
+      lastLine = `Last time (${fmtDate(ref.date)}): <strong>${esc(real.map(x=> fmtSetFor(ref.entry, x.w, x.r, name)).join(',  '))||'—'}</strong>`;
       const aw = addWeightInfo(name, i, entry.name, entry);
-      /* Bodyweight (weight 0 or blank) at the top has no next number to suggest (PROG-05, D-08). */
-      flag = (aw && aw.allTop) ? `<span class="flag">⬆ Add weight${(aw.hasLoad && aw.newW != null)?` → ${esc(aw.newW)} ${esc(DB.unit)}`:' (belt) or harder variation'}</span>` : '';
+      /* Bodyweight (weight 0 or blank) at the top has no next number to suggest (PROG-05, D-08). A step
+         height or a hold time is never a load, and the Joints day progresses a bodyweight row by a small
+         plate or a harder variation, never a belt (JNT-03). */
+      const flagText = !(aw && aw.allTop) ? ''
+        : kind === 'cm' ? '⬆ Higher step'
+        : kind === 'sec' ? '⬆ Harder variation'
+        : (aw.hasLoad && aw.newW != null) ? `⬆ Add weight → ${esc(aw.newW)} ${esc(DB.unit)}`
+        : g === 'joints' ? '⬆ Small plate or harder variation'
+        : '⬆ Add weight (belt) or harder variation';
+      flag = (flagText && !paused) ? `<span class="flag">${flagText}</span>` : '';
       if(ref.entry.note) noteHint = `<div class="last-note">📝 Last note: ${esc(ref.entry.note)}</div>`;
     } else if(alt){
       const altReal = alt.entry.sets.filter(x=>!x.skipped && x.r!=='');
-      lastLine = `Last time (${fmtDate(alt.date)} · ${esc(alt.workout)}): <strong>${esc(altReal.map(x=> fmtSet(x.w,x.r)).join(',  '))||'—'}</strong>`;
+      lastLine = `Last time (${fmtDate(alt.date)} · ${esc(alt.workout)}): <strong>${esc(altReal.map(x=> fmtSetFor(alt.entry, x.w, x.r, alt.kindWorkout)).join(',  '))||'—'}</strong>`;
       /* Only translate when those reps sit outside this slot's range — that's the case where the
          old load doesn't transfer. Same-range history speaks for itself. Display only, never
          pre-filled: a suggestion shouldn't quietly become a logged number. */
       const best = altReal.reduce((a,x)=> e1rm(x.w,x.r) > e1rm(a.w,a.r) ? x : a, altReal[0]);
       const offRange = best && (+best.r < rng.lo || +best.r > rng.hi);
-      const sug = offRange ? translateLoad(best.w, best.r, rng.lo, entry) : null;   // the entry's own ladder (IN-09)
+      /* Never for a step height or a hold time: neither is a load to translate (JNT-03). */
+      const sug = (offRange && !kind) ? translateLoad(best.w, best.r, rng.lo, entry) : null;   // the entry's own ladder (IN-09)
       if(sug) lastLine += ` <span class="muted">→ suggest <strong>${esc(sug)} ${esc(DB.unit)}</strong> for ${rng.lo}${rng.hi!==rng.lo?'–'+rng.hi:''}</span>`;
       if(alt.entry.note) noteHint = `<div class="last-note">📝 Last note: ${esc(alt.entry.note)}</div>`;
     }
@@ -2182,16 +2383,21 @@ function viewActive(){
         ? `<div class="coach deload">↓ Already at the lightest weight — cut a set or reps instead. <button class="coach-btn" data-action="undeloadExercise" data-i="${esc(i)}">undo</button></div>`
         : `<div class="coach deload">↓ Deloaded −10% this session — rebuild from here. <button class="coach-btn" data-action="undeloadExercise" data-i="${esc(i)}">undo</button></div>`;
     }
-    else if(isStalledSlot(entry.name, name, i)) coachHint = `<div class="coach stall">⚠ Stalled — no extra rep or weight for 3 sessions in a row on ${esc(name)}. <button class="coach-btn" data-action="deloadExercise" data-i="${esc(i)}">Deload −10%</button> or swap the exercise above.</div>`;
+    /* No stall hint on a step height or a hold time: there is no load to cut by 10% (JNT-03). None on
+       any Joints station either: repeating the same dose is what that day prescribes, and a Deload −10%
+       next to a banner that says "repeat the same dose" contradicts it (11.1-REVIEW WR-03). */
+    else if(!kind && g !== 'joints' && isStalledSlot(entry.name, name, i)) coachHint = `<div class="coach stall">⚠ Stalled — no extra rep or weight for 3 sessions in a row on ${esc(name)}. <button class="coach-btn" data-action="deloadExercise" data-i="${esc(i)}">Deload −10%</button> or swap the exercise above.</div>`;
     const opts = s.examples.map(e=>`<option ${e===entry.name?'selected':''}>${esc(e)}</option>`).join('') +
                  (s.examples.includes(entry.name)?'':`<option selected>${esc(entry.name)}</option>`) +
                  `<option value="__custom">+ Custom…</option>`;
+    const secCols = 'grid-template-columns:20px 1fr 16px 24px 24px';
     const setRows = entry.sets.map((st,k)=>{
       if(st.skipped) return `<div class="skip-note"><span>${ph('skip-forward','lead')}Set ${k+1} skipped${st.reason?': <em>'+esc(st.reason)+'</em>':''}</span><button data-action="unskipSet" data-i="${esc(i)}" data-k="${esc(k)}">Undo</button></div>`;
       const [bt,bc,btitle] = setStatus(i,k);
-      return `<div class="set-grid">
+      /* A hold in seconds has no weight column: its `w` stays '', as the dead hang's does (JNT-03). */
+      return `<div class="set-grid"${kind === 'sec' ? ` style="${secCols}"` : ''}>
         <span class="set-no">${k+1}</span>
-        <input type="number" inputmode="decimal" id="w-${i}-${k}" placeholder="0=BW" value="${esc(st.w)}" data-action="setWeight" data-i="${esc(i)}" data-k="${esc(k)}">
+        ${kind === 'sec' ? '' : `<input type="number" inputmode="decimal" id="w-${i}-${k}" placeholder="${kind === 'cm' ? 'cm' : '0=BW'}" value="${esc(st.w)}" data-action="setWeight" data-i="${esc(i)}" data-k="${esc(k)}">`}
         <input type="number" inputmode="numeric" id="r-${i}-${k}" placeholder="${esc(repHint(i,k))}" value="${esc(st.r)}" data-action="setReps" data-i="${esc(i)}" data-k="${esc(k)}">
         <span id="tgt-${i}-${k}" class="tgt-badge ${bc}" title="${esc(btitle||'')}">${bt}</span>
         <button class="skip-set" data-action="skipSet" data-i="${esc(i)}" data-k="${esc(k)}" title="skip this set">${ph('skip-forward')}</button>
@@ -2202,30 +2408,32 @@ function viewActive(){
       <div class="ex-accent ${barClass(g)}"></div>
       <div class="ex-body">
         <div class="ex-head">
-          <div class="ex-meta">${s.muscle} · ${s.movement}${s.note?' · '+s.note:''} · <a href="${gsearch(entry.name)}" target="_blank" rel="noopener" style="color:var(--link);font-weight:600;white-space:nowrap">how-to ${ph('arrow-square-out')}</a></div>
+          <div class="ex-meta">${s.muscle} · ${s.movement}${s.note?' · '+s.note:''}${sideTxt?' · '+sideTxt:''} · <a href="${gsearch(entry.name)}" target="_blank" rel="noopener" style="color:var(--link);font-weight:600;white-space:nowrap">how-to ${ph('arrow-square-out')}</a></div>
           <div class="ex-controls">${exUnfinished(entry).length ? `<button class="skip-set" data-action="skipExercise" data-i="${esc(i)}" title="skip this exercise" aria-label="Skip this exercise">${ph('skip-forward')}</button>` : ''}<button class="skip-set" data-action="toggleExCollapse" data-i="${esc(i)}" title="collapse">${ph('caret-up')}</button></div>
         </div>
-        <div class="ex-targets"><span class="range-badge">${rangeText(rng)} reps</span>${flag}</div>
+        <div class="ex-targets"><span class="range-badge">${rangeText(rng)} ${kind === 'sec' ? 'sec' : 'reps'}${sideTxt ? ' ' + sideTxt : ''}</span>${s.cue ? `<span class="muted" style="font-size:12px">${esc(s.cue)}</span>` : ''}${flag}</div>
         <select data-action="pickEx" data-i="${esc(i)}">${opts}</select>
         ${equipAsk.has(exKey(entry))
           ? equipPickerHTML(exKey(entry), entry.name)
-          : `<div class="ex-meta" id="equip-tag-${i}" style="margin-top:4px">${esc(equipTagText(entry, cardTopWeight(entry.sets)))}</div>`}
+          : `<div class="ex-meta" id="equip-tag-${i}" style="margin-top:4px">${esc(equipTagText(entry, cardTopWeight(entry.sets), name))}</div>`}
         ${lastEl}
         ${open ? exhPanelHTML(i, entry) : ''}
         ${noteHint}
         ${coachHint}
-        <div class="set-grid" style="margin-bottom:4px"><span></span><span class="colhead">Weight</span><span class="colhead">Reps</span><span></span><span></span><span></span></div>
+        <div class="set-grid" style="${kind === 'sec' ? secCols + ';' : ''}margin-bottom:4px"><span></span>${kind === 'sec' ? '' : `<span class="colhead">${kind === 'cm' ? 'Step cm' : 'Weight'}</span>`}<span class="colhead">${kind === 'sec' ? 'Sec' : 'Reps'}${side ? '/' + side : ''}</span><span></span><span></span><span></span></div>
         ${setRows}
         <button class="addset" data-action="addSet" data-i="${esc(i)}">+ Add set</button>
-        ${isBarbell(entry)&&DB.unit==='lb'?`<div class="muted" id="plates-${i}" style="font-size:12px;margin-top:8px">${platesText(Math.max(0,...entry.sets.filter(x=>!x.skipped&&x.w!==''&&+x.w>0).map(x=>+x.w))||'', barWeight(entry), barStyle(entry))}</div>`:''}
-        ${i===0?`<div class="warm">
+        ${!kind&&isBarbell(entry)&&DB.unit==='lb'?`<div class="muted" id="plates-${i}" style="font-size:12px;margin-top:8px">${platesText(Math.max(0,...entry.sets.filter(x=>!x.skipped&&x.w!==''&&+x.w>0).map(x=>+x.w))||'', barWeight(entry), barStyle(entry))}</div>`:''}
+        ${i===0 && g!=='joints'?`<div class="warm">
           <button class="warm-toggle" data-action="toggleWarm" data-i="${esc(i)}">${ph('fire','lead')}Warm-up ramp</button>
           <div class="warm-table hidden" id="warm-${i}"></div>
         </div>`:''}
         <input type="text" placeholder="Note — pain, tempo, how it felt…" value="${esc(entry.note||'')}" data-action="setNote" data-i="${esc(i)}" style="margin-top:10px;font-size:13px;padding:7px 9px">
       </div>
     </div>`;
-  }).join('');
+  });
+  /* Optional slots draw first, the rest in slot order. Each card keeps its data index in data-i. */
+  const cards = cardList.filter((_,i)=> slots[i].optional === true).join('') + cardList.filter((_,i)=> slots[i].optional !== true).join('');
 
   // ── Stair Stepper finisher ──
   const st = DB.draft.stairs, ls = lastRealStairs();
@@ -2265,7 +2473,7 @@ function viewActive(){
     : `<div class="row" style="align-items:flex-start">
         <div>
           <h1><span class="pill ${accClass(g)}">${name}</span></h1>
-          <p class="subtitle">${fmtDate(DB.draft.date)} · beat last by ≥1 rep</p>
+          <p class="subtitle">${fmtDate(DB.draft.date)} · ${g === 'joints' ? 'never to failure' : 'beat last by ≥1 rep'}</p>
         </div>
         <span class="timer-badge" id="session-timer">${fmtDur(Date.now()-(DB.draft.startedAt||Date.now()))}</span>
       </div>`;
@@ -2273,7 +2481,8 @@ function viewActive(){
   const acc = accessoryBlocks(g, name);
   return `
     ${header}
-    <div style="margin-top:16px">${acc.warm}${cards}${acc.lifts}${stairsCard}${acc.cooldown}</div>
+    <div style="margin-top:16px">${jointBannerHTML(gate)}${acc.warm}${acc.guide}${cards}${acc.lifts}${stairsCard}${acc.cooldown}</div>
+    ${jointCheckCardHTML()}
     <div class="card">
       <div class="muted" style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">Session note</div>
       <textarea id="session-note" rows="2" placeholder="How did the session feel? Overall notes…" data-action="setSessionNote" style="resize:vertical;line-height:1.5;min-height:56px">${esc(DB.draft.sessionNote||'')}</textarea>
@@ -2316,6 +2525,143 @@ function pickEx(i, sel){
 function setVal(i,k,f,v){ DB.draft.entries[i].sets[k][f]=v; if(f==='r' && v!=='') restCtx=restTargetForSlot(i); saveLocal(); /* live save, no re-render to keep focus */ }
 function setNote(i,v){ DB.draft.entries[i].note=v; saveLocal(); }
 function setSessionNote(v){ DB.draft.sessionNote=v; saveLocal(); }
+/* The after-session check (JNT-04, D-07). cleanJointCheck returns a NEW object holding only the valid
+   parts of whatever it is handed (a draft, a stored row, a hand-edited backup): each area as a whole
+   number 0–10, `bowled` as a boolean, and `morning` as a boolean only when withMorning is true. Every
+   reader goes through it, so a hostile value is dropped, never rendered and never crashed on. */
+function cleanJointCheck(jc, withMorning){
+  const out = {};
+  if(!jc || typeof jc !== 'object' || Array.isArray(jc)) return out;
+  const own = k=> Object.prototype.hasOwnProperty.call(jc, k);
+  JOINT_AREAS.forEach(a=>{ const v = own(a) ? jc[a] : undefined; if(Number.isInteger(v) && v >= 0 && v <= 10) out[a] = v; });
+  if(own('bowled') && typeof jc.bowled === 'boolean') out.bowled = jc.bowled;
+  if(withMorning && own('morning') && typeof jc.morning === 'boolean') out.morning = jc.morning;
+  return out;
+}
+/* Typing a pain value: a whole number 0–10 (rounded half up, then clamped), or cleared when the box is
+   empty or not a number. An area outside JOINT_AREAS changes nothing. A draft edit, so saveLocal only.
+   It fires on `change`, which fires as focus moves to the next box, so it never calls render(): a full
+   re-render there destroyed the box Ian had just tapped and closed the keyboard (11.1-REVIEW WR-02). It
+   writes the stored value back into its own box and redraws only the hint, as rollWeight does. */
+function setJointPain(area, v){
+  const d = DB.draft;
+  if(!d || JOINT_AREAS.indexOf(area) < 0) return;
+  if(!d.jointCheck || typeof d.jointCheck !== 'object' || Array.isArray(d.jointCheck)) d.jointCheck = {};
+  const t = String(v == null ? '' : v).trim(), n = t === '' ? NaN : Number(t);
+  if(Number.isFinite(n)) d.jointCheck[area] = Math.min(10, Math.max(0, Math.round(n)));
+  else delete d.jointCheck[area];
+  saveLocal();
+  const jc = cleanJointCheck(d.jointCheck, false);
+  const box = document.getElementById(`jc-${area}`);
+  if(box){ const shown = area in jc ? String(jc[area]) : ''; if(box.value !== shown) box.value = shown; }
+  const hint = document.getElementById('jc-hint');
+  if(hint) hint.innerHTML = jointHintHTML(jc);
+}
+/* The S6 hint (D-08), from the highest typed pain: 3–4 repeats the dose, 5 or more steps back, 0–2 says
+   nothing. Fixed strings only, so setJointPain can write it into #jc-hint without escaping. */
+function jointHintHTML(jc){
+  const top = Math.max(-1, ...JOINT_AREAS.filter(a=> a in jc).map(a=> jc[a]));
+  const hintText = top >= 5 ? 'Pain 5 or more: next Joints day, lower the load, range, step or sets for whatever hurts. Sharp or catching pain, new weakness or numbness: stop that exercise and get seen.'
+    : top >= 3 ? 'Pain 3–4: next Joints day repeats the same dose, with no ⬆ Add weight.' : '';
+  return hintText ? `<div class="coach" style="background:var(--warm-bg);border:1px solid var(--warm-bd)">${hintText}</div>` : '';
+}
+/* Fill blanks with 0: every area without a valid answer becomes 0; typed areas and bowled are left alone. */
+function fillJointZeros(){
+  const d = DB.draft;
+  if(!d) return;
+  if(!d.jointCheck || typeof d.jointCheck !== 'object' || Array.isArray(d.jointCheck)) d.jointCheck = {};
+  const jc = cleanJointCheck(d.jointCheck, false);
+  JOINT_AREAS.forEach(a=>{ if(!(a in jc)) d.jointCheck[a] = 0; });
+  saveLocal(); render();
+}
+/* Bowled in the last 48 hours: '0' stores an explicit false (absence never means "off"), '1' true, and
+   tapping the active answer again clears it back to unanswered. Any other value changes nothing. */
+function setJointBowled(v){
+  const d = DB.draft;
+  if(!d || (v !== '0' && v !== '1')) return;
+  if(!d.jointCheck || typeof d.jointCheck !== 'object' || Array.isArray(d.jointCheck)) d.jointCheck = {};
+  const b = v === '1';
+  if(d.jointCheck.bowled === b) delete d.jointCheck.bowled;
+  else d.jointCheck.bowled = b;
+  saveLocal(); render();
+}
+/* The S6 card (UI-SPEC S6): on the Joints day only, live, backdated or being edited. Every value it shows
+   comes out of cleanJointCheck, and every label from JOINT_INPUT. */
+function jointCheckCardHTML(){
+  const d = DB.draft;
+  if(!d || !PROGRAM[d.workout] || PROGRAM[d.workout].group !== 'joints') return '';
+  const jc = cleanJointCheck(d.jointCheck, false);
+  const inputs = JOINT_AREAS.map(a=> `<div><label for="jc-${esc(a)}">${esc(JOINT_INPUT[a])}</label><input id="jc-${esc(a)}" type="number" inputmode="numeric" min="0" max="10" step="1" placeholder="0–10" value="${esc(a in jc ? String(jc[a]) : '')}" data-action="setJointPain" data-area="${esc(a)}"></div>`).join('');
+  const seg = (v, label, on)=> `<button${on ? ' class="active"' : ''} aria-pressed="${on ? 'true' : 'false'}" data-action="setJointBowled" data-v="${esc(v)}">${label}</button>`;
+  /* The hint sits in a container that is always drawn, empty or not, so setJointPain can redraw it in
+     place without a render (WR-02). */
+  const hint = `<div id="jc-hint">${jointHintHTML(jc)}</div>`;
+  return `<div class="card">
+      <div class="row">${kicker('After-session check')}<span class="muted" style="font-size:11px">optional</span></div>
+      <p class="muted" style="font-size:12px;line-height:1.5;margin-top:4px">Pain right now: 0 is none, 10 is the worst.</p>
+      <div class="stair-grid" style="margin-top:8px">${inputs}</div>
+      <button class="addset" data-action="fillJointZeros">Fill blanks with 0</button>
+      <div class="stair-grid" style="grid-template-columns:1fr;margin-top:16px"><div>
+        <label id="jc-bowled">Bowled in the last 48 hours?</label>
+        <div class="seg" style="margin:0" role="group" aria-labelledby="jc-bowled">${seg('0', 'No', jc.bowled === false)}${seg('1', 'Yes', jc.bowled === true)}</div>
+      </div></div>
+      ${hint}
+    </div>`;
+}
+/* S7 (JNT-04, D-07): the next-morning question asks about yesterday's latest live, non-skipped Joints
+   session, judged by its date in local time; of two that share the date, the later endedAt wins. It
+   shows only that one day, so a missed morning simply stays unanswered. A session without a usable id
+   cannot be answered, so it draws no card. */
+function jointMorningSession(){
+  const y = new Date(); y.setDate(y.getDate()-1);
+  const iso = y.toLocaleDateString('en-CA');
+  let best = null;
+  liveSessions().forEach(s=>{
+    if(!s || s.date !== iso || s.skipped || typeof s.id !== 'string' || !s.id) return;
+    if(typeof s.workout !== 'string' || !Object.prototype.hasOwnProperty.call(PROGRAM, s.workout) || PROGRAM[s.workout].group !== 'joints') return;
+    if(!best || (+s.endedAt||0) >= (+best.endedAt||0)) best = s;
+  });
+  return best;
+}
+/* The S7 card (UI-SPEC S7): the question until it is answered, then the logged line and Change answer,
+   whose data-v is the opposite answer. The answer is read through cleanJointCheck, so a damaged
+   jointCheck simply reads as unanswered. */
+function jointMorningCardHTML(s){
+  const m = cleanJointCheck(s.jointCheck, true).morning;
+  if(typeof m === 'boolean') return `<div class="card">
+      ${kicker('Joints day · next morning')}
+      <p style="font-size:12px;line-height:1.5;margin-top:4px">${m ? 'Back to normal — logged.' : 'Not back to normal yet — ease off whatever still hurts next Joints day.'} <button class="coach-btn" data-action="setMorningCheck" data-id="${esc(s.id)}" data-v="${esc(m ? '0' : '1')}">Change answer</button></p>
+    </div>`;
+  return `<div class="card">
+      ${kicker('Joints day · next morning')}
+      <div style="font-weight:700;margin-top:4px">Back to normal this morning?</div>
+      <p class="muted" style="font-size:12px;line-height:1.5;margin-top:4px">Knee, elbow, wrist and low back, after yesterday’s Joints day.</p>
+      <div class="row" style="gap:8px;margin-top:16px">
+        <button class="btn btn-ghost" style="flex:1" data-action="setMorningCheck" data-id="${esc(s.id)}" data-v="0">Not yet</button>
+        <button class="btn" style="flex:1" data-action="setMorningCheck" data-id="${esc(s.id)}" data-v="1">Yes, back to normal</button>
+      </div>
+    </div>`;
+}
+/* Answer the S7 question on a finished Joints session: '1' stores true, '0' an explicit false (absence
+   never means "off"). Synced data (D-07), persisted with save(). The answer has its own clock,
+   `morningAt`, and the row's mtime is left alone: one tap must never carry this device's copy of the
+   sets and pain values over an edit made elsewhere (11.1-REVIEW CR-01). mergeMorningAnswers settles the
+   answer apart from the row. The clock always moves past the stored one, so Change answer wins even
+   against a copy stamped by a clock that runs ahead. An unknown or deleted id, a skipped or non-Joints
+   session, or any other value changes nothing. */
+function setMorningCheck(id, v){
+  if(v !== '0' && v !== '1') return;
+  const s = (DB.sessions||[]).find(z=> z && z.id === id);
+  if(!s || !isLive(s) || s.skipped) return;
+  if(typeof s.workout !== 'string' || !Object.prototype.hasOwnProperty.call(PROGRAM, s.workout) || PROGRAM[s.workout].group !== 'joints') return;
+  if(!s.jointCheck || typeof s.jointCheck !== 'object' || Array.isArray(s.jointCheck)) s.jointCheck = {};
+  const was = morningAnswerOf(s);
+  s.jointCheck.morning = (v === '1');
+  s.jointCheck.morningAt = Math.max(Date.now(), (was ? was.at : 0) + 1);
+  save();
+  toast(v === '1' ? 'Logged: back to normal' : 'Logged: not back to normal');
+  render();
+}
 /* Roll the WEIGHT down into still-empty sets below. Fired on `change` (after the full
    number is entered), weight only — reps are never rolled. Filled cells stay untouched. */
 function rollWeight(i,k,value){
@@ -2410,10 +2756,10 @@ function unskipExercise(i){
    `· rest skipped[: reason]`. One source for the skipped card, the history line and the history panel,
    so the three cannot drift. Every value goes through esc() into a text node. `prAt(k)`, when given,
    marks the set at original index k with the trophy, the viewHistory rule. */
-function skipTailHTML(e, prAt){
+function skipTailHTML(e, prAt, workout){
   const all = e && Array.isArray(e.sets) ? e.sets : [];
   const done = all.map((x,k)=>({x,k})).filter(({x})=> x && !x.skipped && x.r!=='');
-  const sets = done.map(({x,k})=> esc(fmtSet(x.w,x.r)) + (prAt && prAt(k) ? ' 🏆' : '')).join(', ');
+  const sets = done.map(({x,k})=> esc(fmtSetFor(e, x.w, x.r, workout)) + (prAt && prAt(k) ? ' 🏆' : '')).join(', ');
   const why = e && e.reason ? ': <em>'+esc(e.reason)+'</em>' : '';
   return done.length ? `${sets} · rest skipped${why}` : `skipped${why}`;
 }
@@ -2434,13 +2780,13 @@ function skipNoteHTML(att){
 function exhRowHTML(s, e, prIdx){
   const prAt = k => prIdx.isPR(s, e, k);
   let body;
-  if(e.skipped === true) body = skipTailHTML(e, prAt);
+  if(e.skipped === true) body = skipTailHTML(e, prAt, entryWorkout(s, e));
   else {
     const parts = [];
     (Array.isArray(e.sets) ? e.sets : []).forEach((x,k)=>{
       if(!x || typeof x !== 'object') return;
       if(x.skipped) parts.push(x.reason ? '<em>skip: ' + esc(x.reason) + '</em>' : '<em>skip</em>');
-      else if(x.r !== '' && x.r != null) parts.push(esc(fmtSet(x.w, x.r)) + (prAt(k) ? ' 🏆' : ''));
+      else if(x.r !== '' && x.r != null) parts.push(esc(fmtSetFor(e, x.w, x.r, entryWorkout(s, e))) + (prAt(k) ? ' 🏆' : ''));
     });
     body = parts.length ? parts.join(', ') : 'no sets logged';
   }
@@ -2561,6 +2907,10 @@ function finishWorkout(){
     if(blank>0) out.blankSets = blank; else delete out.blankSets;
     return out;
   });
+  /* An optional slot still off (the Joints throw, `_off` on the draft entry) is not saved at all: it trails
+     the slots, so popping it moves no other entry, and popping before the identity stamp below keeps it
+     out of the exercise registry too. A kept entry has already lost `_off` through stripDraftOnly. */
+  while(entries.length && d.entries[entries.length-1] && d.entries[entries.length-1]._off === true) entries.pop();
   /* Stamp identity at save time so a session is self-describing the moment it's written, rather than
      leaning on name resolution forever. */
   entries.forEach(e=>{ if(e.name && !e.exId) e.exId = exEnsure(e.name); });
@@ -2568,6 +2918,15 @@ function finishWorkout(){
   Object.keys(x).forEach(w=>{ x[w].sets = x[w].sets.filter(s=> s.r!==''); });
   const endedAt = Date.now(), hist = d.historical;
   const prior = hist ? {} : Object.fromEntries(exercisePRs().map(p=>[p.name,p.v]));
+  /* The after-session check (JNT-04): only its valid parts reach the session, and nothing answered means
+     no field at all. The next-morning answer is given on Today, never here, so a re-saved edit takes it
+     from the stored row, read before that row is dropped below, even when it was answered after the
+     edit was opened (Pitfall 7). Its clock comes with it unchanged, so the re-save never makes an old
+     answer look new; a row saved without one still gets it back from the merge (CR-01). */
+  const check = cleanJointCheck(d.jointCheck, false);
+  const storedRow = d.editRef ? (DB.sessions||[]).find(z=> z && z.id === d.editRef) : null;
+  const storedMorning = storedRow ? morningAnswerOf(storedRow) : null;
+  if(storedMorning){ check.morning = storedMorning.v; if(storedMorning.at > 0) check.morningAt = storedMorning.at; }
   const sess = {
     id: d.editRef || ('w'+Date.now().toString(36)+Math.random().toString(36).slice(2,5)),
     workout:d.workout, date:d.date,
@@ -2577,13 +2936,14 @@ function finishWorkout(){
                       : (d.startedAt ? Math.max(1, Math.round((endedAt-d.startedAt)/60000)) : null),
     entries, stairs:d.stairs, extras:x, note:(d.sessionNote||'').trim()
   };
+  if(Object.keys(check).length) sess.jointCheck = check;
   if(d.editRef) DB.sessions = DB.sessions.filter(z=> z.id!==d.editRef); // editing → drop the original before re-inserting
   // PR detection: an exercise whose heaviest set this session beats its prior all-time heaviest.
   // Only drives the save-time toast — everything on screen re-derives PRs from prSetIndex().
   let prs=[];
   if(!hist){
     const rngs=sessionRanges(sess);
-    sessionExercises(sess).forEach(e=>{ let best=0; const rng=rngs.get(e);
+    sessionExercises(sess).forEach(e=>{ if(exKind(e, entryWorkout(sess, e)) !== '') return; let best=0; const rng=rngs.get(e);   // cm and seconds never toast a PR
       e.sets.forEach(z=>{ if(!z.skipped && z.r!=='' && prEligible(rng,z)){ const v=setLoad(z); if(v>best) best=v; } });
       if(best>0 && best>(prior[e.name]||0)) prs.push({name:e.name, v:best, prev:prior[e.name]||0}); });
     if(prs.length) sess.prs = prs.map(p=>p.name);
@@ -2721,6 +3081,17 @@ function renderSummary(){
     </div>
     <div class="card"><div class="muted" style="margin-bottom:10px;font-weight:700">Workouts / week (last 6)</div><div class="wkbars">${bars}</div></div>`;
 }
+/* History's Joint check line (UI-SPEC S9), or '' when nothing valid is stored. Every value comes out of
+   cleanJointCheck as a number or a boolean, and every word from a fixed map. A 3 or more and a
+   "not back to normal" are warm and bold; bowled shows only when true. */
+function jointCheckLine(jc){
+  const c = cleanJointCheck(jc, true), warm = t=> `<span style="color:var(--warm-fg);font-weight:700">${t}</span>`;
+  const parts = JOINT_AREAS.filter(a=> a in c).map(a=> `${JOINT_WORD[a]} ${c[a] >= 3 ? warm(esc(String(c[a]))) : esc(String(c[a]))}`);
+  if(c.bowled === true) parts.push('bowled in the last 48 h');
+  if(c.morning === true) parts.push('next morning: back to normal');
+  else if(c.morning === false) parts.push('next morning: ' + warm('not back to normal'));
+  return parts.length ? `<strong>\u{1F9B4} Joint check</strong> — ${parts.join(' · ')}` : '';
+}
 function viewHistory(){
   const summary = renderSummary();
   const back = `
@@ -2748,14 +3119,17 @@ function viewHistory(){
       right = `<span class="muted">${s.durationMin?esc(String(s.durationMin))+' min · ':''}${e_count(s)} sets ${ph(open?'caret-up':'caret-down')}</span>`;
       if(open){
         /* 🏆 sits on the set that actually set the record, so you can see which one it was. */
-        const setsOf = e => e.sets.map((x,k)=> x.skipped ? '<em>skip</em>' : esc(fmtSet(x.w,x.r)) + (prIdx.isPR(s, e, k) ? ' 🏆' : '')).join(', ');
+        const setsOf = e => e.sets.map((x,k)=> x.skipped ? '<em>skip</em>' : esc(fmtSetFor(e, x.w, x.r, entryWorkout(s, e))) + (prIdx.isPR(s, e, k) ? ' 🏆' : '')).join(', ');
+        /* A Joints-day main entry logged each side says so after its sets, before any deload or note. Built
+           only from sideLabel's two fixed strings; extras never get it (the abs Dead bug keeps plain reps). */
+        const sideOf = e => { const lbl = sideLabel(exSide(e, s.workout)); return lbl ? ` <span class="muted">· ${lbl}</span>` : ''; };
         const lines = (s.entries||[]).map(e=>{
           /* A skipped exercise reads as skipped, with its reason, through the same text as the card (D-15).
              Only the boolean `true` counts; anything else keeps the ordinary line below. */
           if(e && e.skipped === true)
-            return `<strong>${esc(e.name)}</strong> — <span class="muted">${skipTailHTML(e, k => prIdx.isPR(s, e, k))}</span>${e.deload?' <em>(deload)</em>':''}${e.note?` <span class="muted">· ${esc(e.note)}</span>`:''}`;
+            return `<strong>${esc(e.name)}</strong> — <span class="muted">${skipTailHTML(e, k => prIdx.isPR(s, e, k), entryWorkout(s, e))}</span>${e.deload?' <em>(deload)</em>':''}${e.note?` <span class="muted">· ${esc(e.note)}</span>`:''}`;
           const setStr = setsOf(e);
-          return `<strong>${esc(e.name)}</strong> — ${setStr||'—'}${e.deload?' <em>(deload)</em>':''}${e.note?` <span class="muted">· ${esc(e.note)}</span>`:''}`;
+          return `<strong>${esc(e.name)}</strong> — ${setStr||'—'}${setStr?sideOf(e):''}${e.deload?' <em>(deload)</em>':''}${e.note?` <span class="muted">· ${esc(e.note)}</span>`:''}`;
         });
         if(s.stairs && !s.stairs.skipped && s.stairs.seconds!=='' && s.stairs.seconds!=null)
           lines.push(`<strong>🪜 Stair Stepper</strong> — level ${esc(String(s.stairs.level||'—'))}, ${fmtMS(s.stairs.seconds)}`);
@@ -2764,6 +3138,8 @@ function viewHistory(){
         if(s.extras){
           Object.keys(s.extras).forEach(w=>{ const e=s.extras[w]; if(e && e.sets && e.sets.length){ const d2=ACCESSORIES[w]; const lbl=d2?`${ph(d2.icon,'lead')}${d2.label}`:(w.charAt(0).toUpperCase()+w.slice(1)); lines.push(`<strong>${lbl}${e.name?' — '+esc(e.name):''}</strong> — ${setsOf(e)}`); } });
         }
+        const jcLine = jointCheckLine(s.jointCheck);   // after the Stair Stepper, before Mobility (S9)
+        if(jcLine) lines.push(jcLine);
         if(dayComplete(s.date)) lines.push(`<strong>🧎 Mobility</strong> — ${hasMobSession(s.date)?'yoga / full session':mobDoneOn(s.date)+' done that day'}`);
         const noteStr = s.note ? `<div style="margin-top:8px;font-size:13px;color:var(--text-2);line-height:1.5;white-space:pre-wrap">📝 ${esc(s.note)}</div>` : '';
         const timeStr = (s.startedAt&&s.endedAt) ? `<div class="muted" style="margin-top:8px">${fmtClock(s.startedAt)}–${fmtClock(s.endedAt)} · ${esc(String(s.durationMin))} min at the gym</div>` : '';
@@ -2805,7 +3181,8 @@ function editSession(idx){
        them and finishWorkout recounts on the re-save. The draft never carries the count itself. A
        restored row has no reps but takes the last worked weight (nearWeight), like + Add set. */
     entries: PROGRAM[s.workout].slots.map((sl,i)=>{ const e=(s.entries||[])[i];
-      if(!e) return { name:sl.examples[0], note:'', sets:[] };
+      /* An optional slot the stored session never had (the Joints throw left off) comes back off. */
+      if(!e) return Object.assign({ name:sl.examples[0], note:'', sets:[] }, sl.optional === true ? { _off:true } : {});
       const nb = +e.blankSets, k = isFinite(nb) ? Math.min(20, Math.max(0, Math.floor(nb))) : 0;
       /* A skipped exercise stays skipped (D-25): the marker and its reason come across, and no `_preSkip`
          does, so Undo here takes unskipExercise's no-snapshot path. Only the boolean `true` counts. The
@@ -2821,7 +3198,9 @@ function editSession(idx){
                sets:kept.concat(Array.from({length:k}, ()=>({w:bw,r:'',skipped:false,reason:''}))) }, skip); }),
     stairs: s.stairs ? { level:s.stairs.level, seconds:s.stairs.seconds, skipped:!!s.stairs.skipped, reason:s.stairs.reason||'' } : { level:'', seconds:'', skipped:false, reason:'' },
     extras: s.extras ? JSON.parse(JSON.stringify(s.extras)) : blankExtras(s.workout),
-    sessionNote: s.note || ''
+    sessionNote: s.note || '',
+    /* Pain and bowled only: finishWorkout reads the next-morning answer from the stored row (JNT-04). */
+    jointCheck: cleanJointCheck(s.jointCheck, false)
   };
   saveLocal(); openHist=-1; toast('Editing — re-save to update this entry'); goSub('train','log');
 }
@@ -2929,7 +3308,7 @@ function exerciseHistory(key){
       if(exKey(e)!==key) return;
       const worked=e.sets.filter(x=>!x.skipped && x.r!==''); if(!worked.length) return;
       let best=0, reps=0; worked.forEach(x=>{ const v=e1rm(x.w,x.r); if(v>best) best=v; reps+=+x.r; });
-      out.push({ date:s.date, setsStr:worked.map(x=>fmtSet(x.w,x.r)).join(', '), best:Math.round(best), reps, deload:!!e.deload, note:e.note||'' });
+      out.push({ date:s.date, setsStr:worked.map(x=>fmtSetFor(e, x.w, x.r, entryWorkout(s, e))).join(', '), best:Math.round(best), reps, deload:!!e.deload, note:e.note||'' });
     });
   }
   return out;
@@ -2961,30 +3340,34 @@ function viewStrength(sub){
   if(!all.length) return `${back}<h1>Progress</h1><p class="subtitle">Strength over time</p>${sub}<div class="empty">Log a few workouts and your per-exercise trend shows up here.</div>`;
   if(!selectedExercise || !all.includes(selectedExercise)) selectedExercise=all[0];
   const isReps = bwEx.includes(selectedExercise);
+  /* A side plank's reps are seconds when it was held on a Joints-day slot, so its reps-list view says
+     seconds throughout (JNT-03, WR-01). */
+  const secKeys = secondsKeys();
+  const isSec = isReps && secKeys.has(selectedExercise);
   const series = isReps ? bwSeries(selectedExercise) : exerciseSeries(selectedExercise);
   const first=series[0], best = series.length ? Math.max(...series.map(s=>s.value)) : 0;
   let delta='';
-  if(series.length>=2){ const d=best-first.value; const cls=d>0?'trend-down':'trend-flat'; delta=`<span class="${cls}">▲ ${Math.abs(d).toFixed(0)} ${isReps?'reps':DB.unit}</span> since ${fmtDate(first.date)}`; }
+  if(series.length>=2){ const d=best-first.value; const cls=d>0?'trend-down':'trend-flat'; delta=`<span class="${cls}">▲ ${Math.abs(d).toFixed(0)} ${isReps?(isSec?'seconds':'reps'):DB.unit}</span> since ${fmtDate(first.date)}`; }
   /* The <option> VALUE is the identity, the text is the label — so correcting a name never changes
      which series is selected. */
   const opts = loadEx.map(m=>`<option value="${esc(m)}" ${m===selectedExercise?'selected':''}>${esc(exLabel(m))}</option>`).join('')
-    + bwEx.map(m=>`<option value="${esc(m)}" ${m===selectedExercise?'selected':''}>${esc(exLabel(m))} (reps)</option>`).join('');
+    + bwEx.map(m=>`<option value="${esc(m)}" ${m===selectedExercise?'selected':''}>${esc(exLabel(m))} (${secKeys.has(m)?'seconds':'reps'})</option>`).join('');
   /* PRs are heaviest-load-ever now, so show the bar weight and what you hit it for, not an e1RM. */
   const prs = exercisePRs().slice(0,12).map((p,i)=>`<button class="hist-item tap" style="cursor:pointer" data-action="selectPR" data-i="${esc(i)}"><span>${p.id===selectedExercise?ph('caret-right','lead'):''}${esc(p.name)}</span><span><strong>${p.v} ${DB.unit}</strong> <span class="muted">× ${esc(String(p.r))} · ${fmtDate(p.date)}</span></span></button>`).join('');
   const hist = exerciseHistory(selectedExercise).slice(0,15);
   const histRows = hist.map(h=>`<div class="hist-item">
       <div style="min-width:0"><div style="font-weight:600;font-size:13px">${fmtDate(h.date)}${h.deload?' <em class="muted" style="font-size:11px">(deload)</em>':''}</div>
         <div class="muted" style="font-size:12px">${esc(h.setsStr)}${h.note?` · ${esc(h.note)}`:''}</div></div>
-      <span style="white-space:nowrap;font-weight:700;color:var(--accent-300)">${isReps? h.reps+' reps' : h.best+' '+DB.unit}</span>
+      <span style="white-space:nowrap;font-weight:700;color:var(--accent-300)">${isReps? h.reps+(isSec?' s':' reps') : h.best+' '+DB.unit}</span>
     </div>`).join('');
-  return `${back}<h1>Progress</h1><p class="subtitle">${isReps?'Total reps per session':'Estimated 1-rep max per exercise'}</p>${sub}
+  return `${back}<h1>Progress</h1><p class="subtitle">${isReps?(isSec?'Total seconds per session':'Total reps per session'):'Estimated 1-rep max per exercise'}</p>${sub}
     <div class="card">
       <select data-action="selectExercise">${opts}</select>
       ${rangeSeg()}
     </div>
     <div class="card">
-      <div style="margin-bottom:8px"><div class="stat-big" style="font-size:26px">${series.length?Math.round(best):'—'} <span style="font-size:14px;color:var(--muted-2);font-weight:600">${isReps?'best reps':DB.unit+' best e1RM'}</span></div>
-      <div class="stat-sub">${delta||((isReps?'Best total reps · ':'Best estimated 1RM · ')+esc(exLabel(selectedExercise)))}</div></div>
+      <div style="margin-bottom:8px"><div class="stat-big" style="font-size:26px">${series.length?Math.round(best):'—'} <span style="font-size:14px;color:var(--muted-2);font-weight:600">${isReps?(isSec?'best seconds':'best reps'):DB.unit+' best e1RM'}</span></div>
+      <div class="stat-sub">${delta||((isReps?(isSec?'Best total seconds · ':'Best total reps · '):'Best estimated 1RM · ')+esc(exLabel(selectedExercise)))}</div></div>
       <svg id="schart" viewBox="0 0 320 150" preserveAspectRatio="none" style="height:150px"></svg>
       <p class="muted" style="font-size:11px;margin-top:6px;text-align:center">Bold line = <strong>best to date</strong> (only rises) · dots = each session</p>
     </div>
@@ -3344,7 +3727,8 @@ const gsearch = q => 'https://www.google.com/search?q='+encodeURIComponent(q+' h
 const STRETCHES = {
   push:["Doorway chest stretch","Cross-body shoulder stretch","Overhead triceps stretch","Child's pose"],
   legs:["Standing quad stretch","Seated hamstring stretch","Figure-four glute stretch","Standing calf stretch","Kneeling hip flexor stretch"],
-  pull:["Lat stretch (overhead reach)","Doorway biceps stretch","Cat-cow","Cross-body shoulder stretch"]
+  pull:["Lat stretch (overhead reach)","Doorway biceps stretch","Cat-cow","Cross-body shoulder stretch"],
+  joints:["Knee-to-wall ankle stretch","Half-kneeling hip flexor stretch","Figure-four stretch","Supported deep squat hold"]
 };
 /* Anterior pelvic tilt routine — stretch tight (hip flexors / lumbar) + strengthen weak (glutes / deep core). */
 const MOBILITY = [
@@ -3357,6 +3741,12 @@ const MOBILITY = [
   {n:'Plank (pelvis tucked)', t:'3 sets, no arching', g:'activation'},
   {n:'Bird dog', t:'10 per side, neutral spine', g:'activation'},
   {n:'Posterior pelvic tilt drill', t:'10 slow reps', g:'activation'},
+  /* Bedtime stretches (Phase 11.1, the Joints day's routine). Their own group, never 'stretch': a day's
+     /4 count, the streak and every past day keep the four daily stretches as their rule. Appended last,
+     so no existing row moves (the log stores by name). */
+  {n:'Knee-to-wall ankle stretch', t:'30s per side', g:'bedtime'},
+  {n:'Figure-four stretch', t:'30s per side', g:'bedtime'},
+  {n:'Supported deep squat hold', t:'30–45s, heels down if you can', g:'bedtime'},
 ];
 const STRETCH_ITEMS = MOBILITY.filter(x=>x.g==='stretch');
 const ACTIVATION_ITEMS = MOBILITY.filter(x=>x.g==='activation');
@@ -3425,7 +3815,7 @@ function mobilityRows(){ const m=mobToday();
   </label>`;
   const section=(title,group)=>`<div class="muted" style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin:12px 0 2px">${title}</div>`
     + MOBILITY.map((x,i)=> x.g===group ? row(x,i) : '').join('');
-  return section('Stretches · daily','stretch') + section('Activation · optional, aim 3–4×/week','activation');
+  return section('Stretches · daily','stretch') + section('Stretches · bedtime, 4–5 nights a week','bedtime') + section('Activation · optional, aim 3–4×/week','activation');
 }
 function extraCard(id){
   const def=ACCESSORIES[id], e=DB.draft.extras[id]; if(!def || !e) return '';
@@ -3457,11 +3847,15 @@ function extraCard(id){
   </div>`;
 }
 function accessoryBlocks(group, workout){
-  const warm = accItem('warmup',`${ph('fire','lead')}Warm-up`, `<p><strong>General:</strong> loosen the major joints (shoulders, wrists, elbows, knees, hips, ankles) until they feel warm. Optional 5–10 min easy treadmill or elliptical.</p><p><strong>First exercise:</strong> ramp up — empty bar → ~50% → ~75% → working sets (use the 🔥 ramp on exercise 1 below).</p>`);
+  /* The Joints day stays light: no empty-bar ramp, and its own guidance accordion after the Warm-up (D-04). */
+  const warm = group === 'joints'
+    ? accItem('warmup',`${ph('fire','lead')}Warm-up`, `<p>5 minutes of easy cardio, then a few hip hinges and shallow step-downs. No ramp: this day stays light.</p>`)
+    : accItem('warmup',`${ph('fire','lead')}Warm-up`, `<p><strong>General:</strong> loosen the major joints (shoulders, wrists, elbows, knees, hips, ankles) until they feel warm. Optional 5–10 min easy treadmill or elliptical.</p><p><strong>First exercise:</strong> ramp up — empty bar → ~50% → ~75% → working sets (use the 🔥 ramp on exercise 1 below).</p>`);
   const lifts = accessoryIdsFor(workout).map(id=>extraCard(id)).join('');
   const list = (STRETCHES[group]||STRETCHES.push).map(n=>`<li style="margin-bottom:5px"><a href="${gsearch(n)}" target="_blank" rel="noopener" style="color:var(--link);font-weight:600">${n}</a></li>`).join('');
   const cooldown = accItem('stretch',`${ph('flower-lotus','lead')}Cool-down stretches`, `<p>Hold each ~20–30s. Tap one to see how:</p><ul style="margin:0 0 4px 18px">${list}</ul>`);
-  return { warm, lifts, cooldown };
+  const guide = group === 'joints' ? accItem('jointguide', 'How hard, and when to step back', JOINT_GUIDE_HTML) : '';
+  return { warm, guide, lifts, cooldown };
 }
 function skinSubTab(t){ skinSub=t; render(); }
 function skinSelectDay(d){ skinDay=d; render(); }
@@ -4194,7 +4588,7 @@ function viewData(){
       <button class="${(DB.routineMode||'4day')==='3day'?'active':''}" data-action="setRoutineMode" data-mode="3day">3-Day PPL</button>
       <button class="${(DB.routineMode||'4day')==='4day'?'active':''}" data-action="setRoutineMode" data-mode="4day">4-Day PPL</button>
     </div>
-      <p class="muted" style="font-size:12px">4-Day adds a specialized 4th day each week — pick Chest & Triceps, Back, Shoulders, Biceps, or Legs fresh each time it comes up.</p>
+      <p class="muted" style="font-size:12px">4-Day adds a specialized 4th day each week — pick Chest & Triceps, Back, Shoulders, Biceps, Legs, or Joints fresh each time it comes up.</p>
     </div>
     <h2>This version</h2>
     <div class="card"><div style="font-weight:700;font-size:14px">${esc(buildLabel(BUILD))}</div>
@@ -4813,21 +5207,48 @@ function sessionSort(a,b){ return a.date===b.date ? ((a.endedAt||0)-(b.endedAt||
    markers, escaping) is Phase 2's job — these hand back raw stored values, one row per exported line,
    with keys in exactly the order of that collection's `columns`. A skipped session is one row, so a
    skipped day is never silently absent (D-04). */
+/* The export's after-session check cell (UI-SPEC S9), or '' when nothing valid is stored. Plain text:
+   mdCell escapes it, so no esc() here. Every value comes out of cleanJointCheck, every word from a map. */
+function jointCheckExportLabel(jc){
+  const c = cleanJointCheck(jc, true), parts = [];
+  const areas = JOINT_AREAS.filter(a=> a in c).map(a=> `${JOINT_WORD[a]} ${c[a]}`);
+  if(areas.length) parts.push(areas.join(', '));
+  if('bowled' in c) parts.push(`bowled in last 48 h: ${c.bowled ? 'yes' : 'no'}`);
+  if('morning' in c) parts.push(`next morning back to normal: ${c.morning ? 'yes' : 'no'}`);
+  return parts.length ? 'After-session check: ' + parts.join('; ') : '';
+}
 function sessionRows(s){
   if(!s || typeof s!=='object') return [];
   if(s.skipped) return [{ date:s.date, workout:s.workout, exercise:'(skipped)', set:null, weight:null, reps:null }];
   const rows = [];
-  const addItem = item => {
+  const blankV = v => v==='' || v==null;
+  const addItem = (item, main) => {
     if(!item || typeof item!=='object' || !Array.isArray(item.sets)) return;
+    /* A main entry's cells name the Joints units (JNT-03): a step height '8 cm', a hold '30 s', and a
+       per-side station '12 each side' or '10 each leg'. A side plank's weight cell is blank whatever w
+       holds, since a slot switched from a weighted exercise can leave one behind. Blank and skipped values
+       pass through, extras keep their stored cells, and the weight header keeps (lb): the cm cell names
+       its own unit. exSide is '' off the Joints day, so the abs Dead bug keeps plain reps. */
+    const kind = main ? exKind(item, s.workout) : '', side = main ? sideLabel(exSide(item, s.workout)) : '';
     /* Guard each set, not just the item: a hand-edited backup can put null or a
        non-object inside sets, and an unguarded set.w threw out of buildMarkdownExport
        and took every other collection's section down with it (02-REVIEW WR-01,
        02-SECURITY T-02-11). Drop the bad set, keep the rest, and keep each surviving
        set's original position rather than renumbering around the hole. */
-    item.sets.forEach((set,i)=>{ if(!set || typeof set!=='object') return; rows.push({ date:s.date, workout:s.workout, exercise:item.name, set:i+1, weight:set.w, reps:set.r }); });
+    item.sets.forEach((set,i)=>{ if(!set || typeof set!=='object') return;
+      let weight = set.w, reps = set.r;
+      if(!set.skipped){
+        if(kind==='cm' && !blankV(weight)) weight = `${weight} cm`;
+        if(kind==='sec' && !blankV(weight)) weight = '';
+        if(!blankV(reps) && (kind==='sec' || side)) reps = `${reps}${kind==='sec'?' s':''}${side?' '+side:''}`;
+      }
+      rows.push({ date:s.date, workout:s.workout, exercise:item.name, set:i+1, weight, reps }); });
   };
-  if(Array.isArray(s.entries)) s.entries.forEach(addItem);
-  if(s.extras && typeof s.extras==='object' && !Array.isArray(s.extras)) Object.keys(s.extras).forEach(k=>addItem(s.extras[k]));
+  if(Array.isArray(s.entries)) s.entries.forEach(e=>addItem(e, true));
+  if(s.extras && typeof s.extras==='object' && !Array.isArray(s.extras)) Object.keys(s.extras).forEach(k=>addItem(s.extras[k], false));
+  /* The after-session check (JNT-04): one row, last, with no set, weight or reps. */
+  const check = jointCheckExportLabel(s.jointCheck);
+  if(check) rows.push({ date:s.date, workout:s.workout, exercise:check, set:null, weight:null, reps:null });
   return rows;
 }
 function hobbyRows(h){
@@ -5140,6 +5561,48 @@ function mergeExercises(r, l, localNewer){
 function equipClock(x){
   return (x && typeof x === 'object' && EQUIP_TYPES.indexOf(x.equip) >= 0 && isFinite(+x.equipAt)) ? +x.equipAt : -1;
 }
+/* The next-morning answer on a session row (JNT-04, CR-01): { v, at } when jointCheck holds `morning` as
+   a boolean, else null. `at` is the answer's own clock, `morningAt`, and 0 when it is missing or is not a
+   positive finite number, so an answer stamped before the clock existed loses to any stamped one. */
+function morningAnswerOf(s){
+  const jc = s && typeof s === 'object' ? s.jointCheck : null;
+  if(!jc || typeof jc !== 'object' || Array.isArray(jc)) return null;
+  const own = k => Object.prototype.hasOwnProperty.call(jc, k);
+  if(!own('morning') || typeof jc.morning !== 'boolean') return null;
+  const at = own('morningAt') && typeof jc.morningAt === 'number' && isFinite(jc.morningAt) && jc.morningAt > 0 ? jc.morningAt : 0;
+  return { v: jc.morning, at };
+}
+/* The next-morning answer merges apart from its row (11.1-REVIEW CR-01). A session row merges whole by
+   mtime, and the answer is a tap on Today the next morning, often on another device. So the answer is
+   chosen across every copy of the row on both sides, whichever copy won the row: the newer `at` wins, and
+   on a tie "Not yet" (false) beats "Yes", because false pauses the next Joints day's ⬆ Add weight. A copy
+   without an answer never erases one. The result depends only on the set of copies, so it is the same in
+   either order and in any grouping. It runs on tombstones too, because Recently deleted can restore one;
+   pruneDeleted keeps the answer on a stub for the same reason. A row that changes is a new object, never
+   the input. */
+function mergeMorningAnswers(r, l, rows){
+  if(!Array.isArray(rows)) return rows;
+  const over = (a, b) => a.at !== b.at ? a.at > b.at : (a.v === false && b.v === true);
+  const best = new Map();
+  [r.sessions, l.sessions].forEach(list => (Array.isArray(list) ? list : []).forEach(s => {
+    const ans = morningAnswerOf(s);
+    if(!ans) return;
+    const k = sessKey(s), prev = best.get(k);
+    if(!prev || over(ans, prev)) best.set(k, ans);
+  }));
+  if(!best.size) return rows;
+  return rows.map(s => {
+    if(!s || typeof s !== 'object') return s;
+    const b = best.get(sessKey(s));
+    if(!b) return s;
+    const cur = morningAnswerOf(s);
+    if(cur && cur.v === b.v && cur.at === b.at) return s;
+    const jc = (s.jointCheck && typeof s.jointCheck === 'object' && !Array.isArray(s.jointCheck)) ? Object.assign({}, s.jointCheck) : {};
+    jc.morning = b.v;
+    if(b.at > 0) jc.morningAt = b.at; else delete jc.morningAt;
+    return Object.assign({}, s, { jointCheck: jc });
+  });
+}
 /* localWins: on a straight tie (same updatedAt) prefer `local`. Used after a round trip so
    keystrokes typed while the transaction was in flight aren't discarded. */
 function mergeDB(remote, local, localWins){
@@ -5163,6 +5626,8 @@ function mergeDB(remote, local, localWins){
   const newer = localNewer ? l : r, older = localNewer ? r : l;
   const out = Object.assign({}, blank(), older, newer); // start from newer's scalars, guarantee all blank() keys
   mergeCollections(r, l, localNewer, out);
+  /* CR-01 (Phase 11.1): a session's next-morning answer merges by its own clock, apart from its row. */
+  out.sessions = mergeMorningAnswers(r, l, out.sessions);
   /* EQUIP-03: the exercise registry merges per row, never whole from the newer side. */
   out.exercises = mergeExercises(r, l, localNewer);
   /* draft: device-local (D-04), removed from every merge result below. The 2026-07-25 loop — a stale
@@ -5848,6 +6313,7 @@ const ACTIONS = {
      clock). The exercise select acts on change alone, so "+ Custom…" prompts once. */
   toggleExCollapse: { click: el => toggleExCollapse(+el.dataset.i) },
   undeloadExercise: { click: el => undeloadExercise(+el.dataset.i) },
+  addOptionalSlot: { click: el => addOptionalSlot(+el.dataset.i) },
   deloadExercise:   { click: el => deloadExercise(+el.dataset.i) },
   addSet:           { click: el => addSet(+el.dataset.i) },
   toggleWarm:       { click: el => toggleWarm(+el.dataset.i) },
@@ -5875,6 +6341,11 @@ const ACTIONS = {
   setDraftDate:     { input: el => setDraftDate(el.value) },
   setDraftDur:      { input: el => setDraftDur(el.value) },
   setSessionNote:   { input: el => setSessionNote(el.value) },
+  setJointPain:     { change: el => setJointPain(el.dataset.area, el.value) },
+  fillJointZeros:   { click: () => fillJointZeros() },
+  setJointBowled:   { click: el => setJointBowled(el.dataset.v) },
+  /* S7 on Today: the session id and the answer stay strings; setMorningCheck validates both. */
+  setMorningCheck:  { click: el => setMorningCheck(el.dataset.id, el.dataset.v) },
   finishWorkout:    { click: () => finishWorkout() },
   discardWorkout:   { click: () => discardWorkout() },
   /* The extras cards (abs, forearms, dead hang) inside the active workout; their headers and the

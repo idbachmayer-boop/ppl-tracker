@@ -2,19 +2,19 @@
 gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Training accuracy, lawn & sleep
-current_phase: 11
-current_phase_name: lawn-journal-and-weather-loop
+current_phase: 11.1
+current_phase_name: joint-and-tendon-resilience-day
 status: executing
-stopped_at: Completed 11-04-PLAN.md
-last_updated: "2026-11-13T19:56:08.222Z"
-last_activity: 2026-11-13
-last_activity_desc: Phase 11 execution started
+stopped_at: Completed 11.1-06-PLAN.md
+last_updated: "2026-12-14T02:26:58.040Z"
+last_activity: 2026-12-13
+last_activity_desc: Phase 11.1 execution started
 progress:
-  total_phases: 6
+  total_phases: 7
   completed_phases: 3
-  total_plans: 19
-  completed_plans: 18
-  percent: 50
+  total_plans: 26
+  completed_plans: 24
+  percent: 43
 ---
 
 # Project State
@@ -24,16 +24,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-11)
 
 **Core value:** The data Ian has already logged must never be lost, corrupted, or resurrected after deletion — every other feature can fail before that one does.
-**Current focus:** Phase 11 — lawn-journal-and-weather-loop
+**Current focus:** Phase 11.1 — joint-and-tendon-resilience-day
 
 ## Current Position
 
-Phase: 11 (lawn-journal-and-weather-loop) — EXECUTING
-Plan: 5 of 5
+Phase: 11.1 (joint-and-tendon-resilience-day) — EXECUTING
+Plan: 7 of 7
 Status: Ready to execute
-Last activity: 2026-11-13 — Phase 11 execution started
+Last activity: 2026-12-13 — Phase 11.1 execution started
 
-Progress: [██████████] 95%
+Progress: [█████████░] 92%
 
 ## Performance Metrics
 
@@ -117,6 +117,12 @@ Progress: [██████████] 95%
 | Phase 11 P02 | 13 min | 3 tasks | 5 files |
 | Phase 11 P03 | 40min | 3 tasks | 3 files |
 | Phase 11 P04 | 15 min | 3 tasks | 3 files |
+| Phase 11.1 P01 | 255min | 3 tasks | 5 files |
+| Phase 11.1 P02 | 12min | 3 tasks | 3 files |
+| Phase 11.1 P03 | 14min | 3 tasks | 3 files |
+| Phase 11.1 P04 | 15min | 3 tasks | 2 files |
+| Phase 11.1 P05 | 10min | 2 tasks | 2 files |
+| Phase 11.1 P06 | 11min | 3 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -166,6 +172,22 @@ SUMMARY files under `.planning/milestones/v1.0-phases/`.
 - [Phase 11]: 11-03: forecast values reach waterVerdict only as finite numbers or null (finiteWx), so a gap in the forecast is never a cool or wet day
 - [Phase 11]: Every rain display reads through rainByDate() (liveOf('rainLog'), string date, finite 0..40); the 0.1 inch mark is tested on the stored number before toFixed(2)
 - [Phase 11]: Week in Review lawn tags read lawnLog[day].mowed/.watered === true only; a stored string or number, false, or an override key renders nothing
+- [Phase ?]: 11.1-01: the Joints throw is data slot 6 with optional:true and a draft-only _off; finishWorkout pops trailing _off entries before identity stamping, so an off throw leaves no session or registry trace (A4)
+- [Phase ?]: 11.1-01: bedtime stretches are g:'bedtime' MOBILITY rows (own on-screen section), never g:'stretch', so STRETCH_ITEMS, the /4 count and the streak are unchanged
+- [Phase ?]: 11.1-01: A1/A2/A8 shipped as planned: Dead bug and Bird dog 6-10 via overrides, Spanish squat keeps 6-10, 21 EQUIP_DEFAULTS rows; spellings final (registry ids)
+- [Phase ?]: 11.1-01: merge-golden regenerated: migration 17 seeds the 22 new PROGRAM examples on a pre-17 blob; only the migration 15 replay hash moved, parity unchanged
+- [Phase ?]: 11.1-02: exKind and exSide share one identity lookup (exAttr), registry aliases first, so a renamed or merged step-down keeps cm
+- [Phase ?]: 11.1-02: a kinded exercise gets newW null in addWeightInfo whatever its Settings type, so the prefill keeps the last height
+- [Phase ?]: 11.1-02: Joints flag order is Higher step (cm), Harder variation (sec), the loaded next weight, Small plate or harder variation (bodyweight), then the belt words on other days
+- [Phase ?]: 11.1-03: a side plank's export weight cell is blank whatever w holds, since a switched slot can leave a hidden weight
+- [Phase ?]: 11.1-03: History adds each side / each leg only after real set text on a Joints-day main entry
+- [Phase ?]: 11.1-03: the export rewrites a reps cell only for a kinded or per-side exercise, so other rows keep their stored value
+- [Phase ?]: 11.1-04: cleanJointCheck is the one reader of session.jointCheck; it reads own properties only and returns a new object of valid parts (areas 0-10 integers, booleans)
+- [Phase ?]: 11.1-04: finishWorkout carries jointCheck.morning from the stored row, read before the row is dropped, so a morning answer given while an edit is open survives the re-save
+- [Phase ?]: 11.1-04: pruneDeleted also clears a 30-day-old deleted row that has a jointCheck but already-empty entries
+- [Phase ?]: 11.1-05: jointMorningSession picks the highest endedAt among yesterday's Joints sessions rather than relying on sort order
+- [Phase ?]: 11.1-05: the next-morning answer is synced data on the session row (touch() + save()); the stale-device replay uses a stale updatedAt above the action's own save stamp
+- [Phase ?]: 11.1-06: jointGate reads only the previous live, non-skipped Joints session (never the draft; viewActive skips the edited one via editRef), and one gate feeds both the banner/flags and the startWorkout prefill
 
 ### Pending Todos
 
@@ -181,6 +203,10 @@ No blockers. Open questions for discuss-phase, raised while drafting the v1.1 ro
 - Phase 12: Ian chooses whether `wipe()` goes through `keepLocalDraft()` or becomes the documented exception (SLP-03).
 
 The v1.0 concerns (Phase 1 merge risk, the SCHEMA 18 one-way ship, CSP silently killing sync) are resolved: the real-backup differential passed, SCHEMA 18 shipped, and the CSP-06 signed-in round trip passed on `f71c6e4`. Revert target if the CSP ever has to come out: `643c628` on `main`, never a hotfix forward.
+
+### Roadmap Evolution
+
+- Phase 11.1 inserted after Phase 11: Joint and tendon resilience day: a sixth specialized 4th-day option with swappable alternates per slot; spec = Final plan and For implementation sections of 47. Fitness/Joint and Tendon Resilience Day.md (URGENT)
 
 ## Deferred Items
 
@@ -206,8 +232,8 @@ Items acknowledged and deferred at milestone close on 2026-10-09 (`audit-open` r
 
 ## Session Continuity
 
-Last session: 2026-11-13T19:56:08.201Z
-Stopped at: Completed 11-04-PLAN.md
+Last session: 2026-12-14T02:26:58.017Z
+Stopped at: Completed 11.1-06-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
